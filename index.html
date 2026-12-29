@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<script>
+// กล้องและ GPS ต้องใช้ https: ถ้าเปิดด้วย http (ที่ไม่ใช่ localhost) ให้สลับอัตโนมัติ
+if (location.protocol === 'http:' && !window.isSecureContext) location.replace('https:' + location.href.slice(5));
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="manifest.php">
+<meta name="theme-color" content="#1e3a8a" id="metaTheme">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ลงเวลา">
+<link rel="apple-touch-icon" href="icon.php?size=180">
+<title>FaceTime Attendance - ระบบลงเวลาด้วยใบหน้า</title>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--brand-dark:#1e3a8a;--brand:#2563eb;--brand-soft:#dbeafe}
+  .logo-mark{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin-right:10px;vertical-align:middle;border-radius:10px;
+    background:rgba(255,255,255,.16);padding:5px;color:#fff}
+  .logo-mark svg{width:100%;height:100%}.logo-mark img{width:100%;height:100%;object-fit:contain}.logo-mark.img{background:#fff}
+  .login-logo{display:flex;align-items:center;justify-content:center;width:84px;height:84px;margin:0 auto 14px;border-radius:24px;padding:16px;color:#fff;
+    background:linear-gradient(135deg,var(--brand-dark),var(--brand));box-shadow:0 8px 22px rgba(0,0,0,.18)}
+  .login-logo svg,.login-logo img{width:100%;height:100%;object-fit:contain}.login-logo.img{background:#fff;border:1px solid #e2e8f0}
+  .swatches{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .swatch{width:42px;height:42px;border-radius:50%;border:3px solid #fff;cursor:pointer;box-shadow:0 0 0 2px #cbd5e1;padding:0}
+  .swatch.on{box-shadow:0 0 0 3px var(--brand-dark)}
+  .logo-pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+  .logo-pick .login-logo{margin:0;width:64px;height:64px;padding:12px;border-radius:18px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Prompt',sans-serif;background:#f1f5f9;color:#1e293b;font-size:15px}
+  .hidden{display:none!important}
+  .muted{color:#64748b;font-size:13px}
+  .card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+  h1{font-size:22px}h2{font-size:20px;margin-bottom:14px}h3{font-size:16px;margin:10px 0 8px}
+  label{display:block;font-size:13px;margin:10px 0 4px;color:#475569}
+  input,select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:14px}
+  input:focus,select:focus{outline:2px solid var(--brand);border-color:transparent}
+  .btn{padding:10px 18px;border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-size:14px;background:#e2e8f0;color:#1e293b;transition:.2s}
+  .btn:hover{filter:brightness(.93)}
+  .btn.primary{background:var(--brand);color:#fff}.btn.success{background:#16a34a;color:#fff}
+  .btn.danger{background:#dc2626;color:#fff}.btn.warn{background:#f59e0b;color:#fff}
+  .btn.small{padding:6px 12px;font-size:13px}.btn.full{width:100%;margin-top:18px}
+  .btn.big{flex:1;padding:16px;font-size:18px;font-weight:600}
+  .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}.row.end{justify-content:flex-end}
+  .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+  @media(max-width:850px){.grid2{grid-template-columns:1fr}}
+  /* Login */
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--brand-dark),var(--brand));padding:20px}
+  .login-card{width:100%;max-width:380px;text-align:center}
+  .login-card label,.login-card input{text-align:left}
+  .logo{font-size:48px}.hint{margin-top:14px;font-size:12px;color:#64748b;background:#f1f5f9;padding:8px;border-radius:8px}
+  /* Topbar */
+  .topbar{background:var(--brand-dark);color:#fff;display:flex;align-items:center;gap:20px;padding:12px 24px;flex-wrap:wrap}
+  .brand{font-weight:600;font-size:18px}
+  nav{display:flex;gap:6px;flex:1;flex-wrap:wrap}
+  nav button{background:transparent;color:#cbd5e1;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:14px}
+  nav button.active,nav button:hover{background:rgba(255,255,255,.15);color:#fff}
+  .user{display:flex;gap:10px;align-items:center}
+  main{padding:24px;max-width:1300px;margin:auto}
+  /* Camera */
+  .cam-box{position:relative;width:100%;aspect-ratio:4/3;background:#0f172a;border-radius:12px;overflow:hidden}
+  .cam-box video,.cam-box canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .clock{font-size:34px;font-weight:600;text-align:center;color:var(--brand-dark)}
+  .date{text-align:center;color:#64748b;margin-bottom:12px}
+  .status{margin-top:12px;padding:10px;border-radius:8px;background:var(--brand-soft);color:var(--brand-dark);text-align:center}
+  .map{width:100%;height:220px;border:0;border-radius:10px;margin-top:8px;background:#e2e8f0}
+  /* Table */
+  .table-wrap{overflow-x:auto;margin-top:14px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+  th{background:#f8fafc;color:#475569;font-weight:500;white-space:nowrap}
+  td img{width:48px;height:36px;object-fit:cover;border-radius:4px}
+  .badge{white-space:nowrap;display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px}
+  .b-green{background:#dcfce7;color:#166534}.b-red{background:#fee2e2;color:#991b1b}
+  .b-blue{background:#dbeafe;color:#1e40af}.b-yellow{background:#fef3c7;color:#92400e}.b-gray{background:#e2e8f0;color:#475569}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:14px}
+  .stat{background:#f8fafc;border-radius:10px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:24px;color:var(--brand-dark)}
+  .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+  .today-box{background:#f8fafc;border-radius:10px;padding:12px;line-height:1.9}
+  /* Modal & toast */
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .modal-card{background:#fff;border-radius:14px;padding:24px;width:100%;max-width:900px;max-height:95vh;overflow:auto}
+  /* ===== หน้าต่างแจ้งเตือน / ผลการลงเวลา ===== */
+  .dlg-wrap{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:16px;
+    background:rgba(15,23,42,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:dlgFade .18s ease-out}
+  #doneModal.dlg-wrap{z-index:70}
+  .dlg{--c:var(--brand);--c-soft:var(--brand-soft);position:relative;overflow:hidden;width:min(400px,100%);max-height:calc(100vh - 32px);overflow-y:auto;
+    background:#fff;border-radius:22px;padding:30px 24px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:dlgPop .26s cubic-bezier(.2,1.2,.4,1)}
+  .dlg.error{--c:#dc2626;--c-soft:#fee2e2}.dlg.warn{--c:#d97706;--c-soft:#fef3c7}.dlg.success,.dlg.ok{--c:#16a34a;--c-soft:#dcfce7}
+  .dlg-ico{width:76px;height:76px;margin:0 auto 14px;border-radius:50%;background:var(--c-soft);display:flex;align-items:center;justify-content:center;
+    box-shadow:0 0 0 8px color-mix(in srgb,var(--c-soft) 45%,transparent)}
+  .dlg-ico svg{width:38px;height:38px;stroke:var(--c);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .dlg h2{font-size:21px;margin:0 0 8px;color:var(--c)}
+  .dlg-msg{font-size:16px;line-height:1.55;color:#334155}
+  .dlg-name{font-size:18px;font-weight:600;color:#0f172a}.dlg-name span{font-weight:400;color:#64748b;font-size:14px}
+  .dlg-time{font-size:40px;font-weight:600;color:var(--c);letter-spacing:1px;line-height:1.25}
+  .dlg-sub{margin-top:2px;color:#475569}
+  .dlg-loc{margin-top:8px;font-size:13px;color:#64748b;line-height:1.4}
+  .dlg-photo{display:block;width:150px;aspect-ratio:4/3;object-fit:cover;margin:0 auto 14px;border-radius:12px;border:3px solid var(--c-soft)}
+  .dlg-tip{margin-top:14px;padding:9px 12px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:13.5px}
+  .dlg-btn:focus{outline:3px solid color-mix(in srgb,var(--c) 40%,transparent);outline-offset:2px}
+  .dlg-btn{margin-top:18px;padding:13px;font-size:16px;font-weight:500;background:var(--c);color:#fff}
+  .dlg-bar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--c);opacity:.55;transform-origin:left;animation:dlgBar linear forwards}
+  @keyframes dlgFade{from{opacity:0}}
+  @keyframes dlgPop{from{opacity:0;transform:scale(.88) translateY(8px)}}
+  @keyframes dlgBar{to{transform:scaleX(0)}}
+  @media(prefers-reduced-motion:reduce){.dlg,.dlg-wrap{animation:none}}
+  .thumbs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.thumbs img{width:60px;height:45px;object-fit:cover;border-radius:6px}
+  td img{cursor:zoom-in}
+  tr.grp td{border-top:2px solid #cbd5e1}
+  .viewer{z-index:60}
+  .viewer-card{background:#fff;border-radius:14px;padding:12px;width:min(560px,94vw,calc((100vh - 170px) * 4 / 3));min-width:260px;text-align:center}
+  .viewer-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:8px;background:#0f172a}
+  .viewer-card div{margin:10px 0;font-weight:500}
+  @media(max-width:700px){
+    main{padding:12px}.card{padding:14px}
+    .topbar{gap:8px;padding:10px 12px}.brand{flex:1}
+    nav{order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto}nav button{white-space:nowrap}
+    #userName{display:none}
+    input,select{font-size:16px}
+    .clock{font-size:28px}.btn.big{padding:18px 8px}
+    .modal{padding:8px}.modal-card{padding:16px}
+    table{min-width:760px}
+  }
+  @media(max-width:700px) and (orientation:portrait){.cam-box{aspect-ratio:3/4;max-height:58vh}}
+  .who{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;padding:10px 14px;border-radius:14px;text-align:center;color:#fff;font-weight:600;
+    font-size:clamp(18px,3.4vw,26px);line-height:1.3;background:rgba(22,163,74,.93);box-shadow:0 4px 16px rgba(0,0,0,.35);pointer-events:none}
+  .who small{display:block;font-weight:400;font-size:13px;opacity:.95}.who.unk{background:rgba(220,38,38,.92)}
+  .scan-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    pointer-events:none;color:#fff;text-align:center;font-weight:500;z-index:3}
+  .scan-ring{position:relative;width:min(68%,64vh,300px);aspect-ratio:1}
+  .scan-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+  .scan-ring circle{fill:none;stroke-width:6}
+  .scan-ring .bg{stroke:rgba(255,255,255,.35)}.scan-ring .fg{stroke:#22c55e;stroke-linecap:round;stroke-dasharray:289;stroke-dashoffset:289;transition:stroke-dashoffset .2s}
+  .scan-hole{position:absolute;inset:4%;border-radius:50%;box-shadow:0 0 0 999px rgba(15,23,42,.72)}
+  .scan-ov.plain{background:none}
+  .scan-txt{position:relative;font-size:15px;padding:0 10px;text-shadow:0 1px 3px #000}
+
+  /* ประวัติส่วนตัว + คำขออนุมัติ */
+  .bdg{display:inline-block;min-width:18px;padding:0 6px;margin-left:4px;border-radius:10px;background:#ef4444;color:#fff;font-size:12px;line-height:18px;text-align:center}
+  .pf-head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .pf-photo{width:96px;height:96px;border-radius:50%;object-fit:cover;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:600;color:var(--brand-dark);flex:none;overflow:hidden}
+  .pf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:18px}
+  .pf-sec{background:#f8fafc;border-radius:12px;padding:14px 16px}
+  .pf-sec h3{margin:0 0 8px;font-size:15px;color:var(--brand-dark)}
+  .pf-sec dl{margin:0;display:grid;grid-template-columns:120px 1fr;gap:6px 10px;font-size:14px}
+  .pf-sec dt{color:#64748b}.pf-sec dd{margin:0;word-break:break-word}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .tabs .btn.on{background:var(--brand);color:#fff}
+  .req{border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-top:12px;border-left:5px solid #94a3b8}
+  .req.pending{border-left-color:#f59e0b}.req.approved{border-left-color:#16a34a}.req.rejected{border-left-color:#dc2626}
+  .req-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+  .req-body{margin:8px 0;font-size:14px;line-height:1.7}
+  .req-meta{font-size:12.5px;color:#64748b}
+  .req-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .chg s{color:#94a3b8}
+  .chg img{width:56px;height:56px;border-radius:50%;object-fit:cover}
+  .flow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin:8px 0 2px}
+  .flow span{padding:2px 10px;border-radius:12px;background:#e2e8f0;color:#475569}
+  .flow span.on{background:var(--brand);color:#fff}.flow span.done{background:#dcfce7;color:#166534}
+  .apv-table{width:100%;border-collapse:collapse;margin-top:8px}.apv-table th,.apv-table td{padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px}
+  .apv-list{max-height:320px;overflow:auto;margin-top:6px}
+  #fmModal{z-index:60}
+  #fmModal .modal-card{max-width:560px}
+  .fm-foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+  .fm-note{font-size:12.5px;color:#64748b;margin-top:4px}
+  textarea{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:14px;resize:vertical;min-height:70px}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="loginView" class="login-wrap">
+  <form class="card login-card" onsubmit="login(event)">
+    <div class="login-logo" id="loginLogo"></div>
+    <h1 id="loginName">ระบบลงเวลาด้วยใบหน้า</h1>
+    <p class="muted">Face Recognition Attendance System</p>
+    <label>ชื่อผู้ใช้ (Username)</label>
+    <input id="username" placeholder="เช่น 001 หรือ admin" required autocomplete="username">
+    <label>รหัสผ่าน (Password)</label>
+    <input id="password" type="password" required autocomplete="current-password">
+    <div style="text-align:right;margin-top:8px"><a href="#" onclick="forgotForm();return false" style="font-size:13.5px">ลืมรหัสผ่าน?</a></div>
+    <button class="btn primary full" style="margin-top:12px">เข้าสู่ระบบ</button>
+    <button type="button" class="btn full" onclick="enterKiosk()">← กลับหน้าสแกนใบหน้า</button>
+  </form>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand"><span class="logo-mark" id="brandLogo"></span><span id="brandName">FaceTime Attendance</span></div>
+    <nav id="nav"></nav>
+    <div class="user"><button class="btn small hidden" id="btnInstall" onclick="installApp()">📲 ติดตั้งแอป</button><span id="userName"></span><button class="btn small" id="btnAuth"></button></div>
+  </header>
+
+  <main>
+    <!-- SCAN -->
+    <section id="page-scan" class="page">
+      <div class="grid2">
+        <div class="card">
+          <div class="clock" id="clock">--:--:--</div>
+          <div class="date" id="dateText"></div>
+          <div class="cam-box"><video id="scanVideo" autoplay muted playsinline></video><canvas id="scanCanvas"></canvas><div id="who" class="who hidden"></div></div>
+          <div id="scanStatus" class="status">กำลังเตรียมระบบ...</div>
+          <div class="row">
+            <button class="btn success big" onclick="doAttendance('in')">✅ เข้างาน</button>
+            <button class="btn danger big" onclick="doAttendance('out')">🏁 ออกงาน</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>📍 พิกัดและสถานที่ปฏิบัติงาน</h3>
+          <div id="locInfo" class="muted">กำลังระบุตำแหน่ง...</div>
+          <iframe id="mapFrame" class="map"></iframe>
+          <div class="row"><button class="btn small" onclick="refreshLocation()">🔄 อัปเดตตำแหน่ง</button></div>
+          <h3>🗓️ สถานะการลงเวลาวันนี้</h3>
+          <div id="todayInfo" class="today-box muted">-</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EMPLOYEES -->
+    <section id="page-employees" class="page hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-top:0">
+          <h2 style="margin:0">👥 จัดการข้อมูลพนักงาน</h2>
+          <div class="row" style="margin:0">
+            <input id="empSearch" placeholder="ค้นหารหัส/ชื่อ..." oninput="drawEmployees()" style="width:200px">
+            <button class="btn primary" onclick="openEmpModal()">+ เพิ่มพนักงาน</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>ตำแหน่ง</th><th>แผนก</th><th>เบอร์โทร</th><th>ใบหน้า</th><th>จัดการ</th></tr></thead>
+          <tbody id="empBody"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="page-history" class="page hidden">
+      <div class="card">
+        <h2>🕘 ประวัติการเข้า–ออกงาน</h2>
+        <div class="filters">
+          <div><label>ตั้งแต่วันที่</label><input type="date" id="hFrom"></div>
+          <div><label>ถึงวันที่</label><input type="date" id="hTo"></div>
+          <div id="hEmpWrap"><label>พนักงาน</label><select id="hEmp"></select></div>
+          <div class="row" style="margin:0">
+            <button class="btn primary" onclick="renderHistory()">ค้นหา</button>
+            <button class="btn" onclick="exportCSV()">⬇ CSV</button>
+          </div>
+        </div>
+        <div class="stats" id="hStats"></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>วันที่</th><th>รหัส</th><th>ชื่อ</th><th>รอบ</th><th>เข้างาน</th><th>สถานะ</th><th>สถานที่เข้างาน</th><th>ออกงาน</th><th>สถานะ</th><th>สถานที่ออกงาน</th><th>ชม.ทำงาน</th><th>ภาพ</th><th></th></tr></thead>
+          <tbody id="hBody"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- REPORT -->
+    <section id="page-report" class="page hidden">
+      <div class="card">
+        <h2>📊 รายงานสรุปเวลาเข้า–ออกงาน</h2>
+        <div class="filters">
+          <div><label>ตั้งแต่วันที่</label><input type="date" id="rFrom" onchange="loadReport()"></div>
+          <div><label>ถึงวันที่</label><input type="date" id="rTo" onchange="loadReport()"></div>
+          <div id="rEmpWrap"><label>พนักงาน</label><select id="rEmp" onchange="loadReport()"></select></div>
+          <div><label>สถานะ</label><select id="rStatus" onchange="drawReport()">
+            <option value="">-- ทั้งหมด --</option><option>ตรงเวลา</option><option>สาย</option>
+            <option value="open">ยังมีรอบที่ไม่ออกงาน</option><option>ออกก่อนเวลา</option></select></div>
+          <div><label>ค้นหา รหัส / ชื่อ</label><input id="rSearch" placeholder="พิมพ์เพื่อค้นหา..." oninput="drawReport()"></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick="loadReport()">🔍 ค้นหา</button>
+          <button class="btn" onclick="exportReportCSV()">⬇ Export CSV</button>
+          <button class="btn success" onclick="exportReportXLSX()">⬇ Export Excel</button>
+        </div>
+        <div class="stats" id="rStats"></div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn primary" id="rTabDay" onclick="setReportTab('day')">รายวัน</button>
+          <button class="btn" id="rTabEmp" onclick="setReportTab('emp')">สรุปรายคน</button>
+        </div>
+        <div class="table-wrap" id="rDayWrap"><table>
+          <thead><tr><th>วันที่</th><th>รหัส</th><th>ชื่อ</th><th>เข้างานแรก</th><th>สถานะ</th><th>ออกงานล่าสุด</th><th>สถานะ</th><th>จำนวนรอบ</th><th>ชม.ทำงานรวม</th><th>หมายเหตุ</th></tr></thead>
+          <tbody id="rDayBody"></tbody></table></div>
+        <div class="table-wrap hidden" id="rEmpWrapTable"><table>
+          <thead><tr><th>รหัส</th><th>ชื่อ</th><th>วันที่มาทำงาน</th><th>ตรงเวลา</th><th>สาย</th><th>จำนวนรอบ</th><th>รอบที่ยังไม่ออกงาน</th><th>ชม.ทำงานรวม</th><th>เฉลี่ย ชม./วัน</th></tr></thead>
+          <tbody id="rEmpBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+
+    <!-- PROFILE -->
+    <section id="page-profile" class="page hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-top:0">
+          <h2 style="margin:0">🪪 ประวัติส่วนตัว</h2>
+          <div id="pfPick" class="hidden" style="min-width:230px"><select id="pfEmp" onchange="loadProfile(this.value)"></select></div>
+        </div>
+        <div id="pfBox" style="margin-top:14px"></div>
+      </div>
+    </section>
+
+    <!-- REQUESTS -->
+    <section id="page-requests" class="page hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-top:0">
+          <h2 style="margin:0">📨 คำขอ / อนุมัติ</h2>
+          <div class="row" id="reqNew" style="margin:0">
+            <button class="btn primary small" onclick="reqForm('time')">🕒 ขอแก้ไขเวลา</button>
+            <button class="btn primary small" onclick="reqForm('leave')">🏖️ ขอลางาน</button>
+            <button class="btn primary small" onclick="reqForm('timesheet')">📅 ส่งสรุปรายเดือน</button>
+          </div>
+        </div>
+        <div class="tabs" id="reqTabs"></div>
+        <div class="filters" id="reqFilter" style="max-width:260px"><div><label>สถานะ</label>
+          <select id="reqStatus" onchange="loadRequests()"><option value="">ทั้งหมด</option><option value="pending">รอตรวจ/อนุมัติ</option><option value="checked">ตรวจแล้ว รออนุมัติ</option><option value="approved">อนุมัติแล้ว</option><option value="rejected">ไม่อนุมัติ</option><option value="cancelled">ยกเลิก</option></select></div></div>
+        <div id="reqList"></div>
+      </div>
+    </section>
+
+    <section id="page-settings" class="page hidden">
+      <div class="card" style="max-width:640px">
+        <h2>⚙️ ตั้งค่าระบบ</h2>
+        <div class="grid2" style="grid-template-columns:1fr 1fr">
+          <div><label>เวลาเข้างาน</label><input type="time" id="sStart"></div>
+          <div><label>เวลาเลิกงาน</label><input type="time" id="sEnd"></div>
+          <div><label>ละติจูดสถานที่ทำงาน</label><input type="number" step="any" id="sLat"></div>
+          <div><label>ลองจิจูดสถานที่ทำงาน</label><input type="number" step="any" id="sLng"></div>
+          <div><label>รัศมีพื้นที่อนุญาต (เมตร, 0 = ไม่จำกัด)</label><input type="number" id="sRadius"></div>
+          <div><label>ค่าความเข้มงวดใบหน้า (0.35–0.6)</label><input type="number" step="0.01" id="sThreshold"></div>
+        </div>
+        <label><input type="checkbox" id="sStrict" style="width:auto"> ห้ามลงเวลาเมื่ออยู่นอกรัศมีที่กำหนด</label>
+        <div class="row">
+          <button class="btn" onclick="useCurrentAsOffice()">📍 ใช้ตำแหน่งปัจจุบันเป็นที่ทำงาน</button>
+          <button class="btn primary" onclick="saveSettings()">บันทึกการตั้งค่า</button>
+          <button class="btn danger" onclick="resetAttendance()">ล้างประวัติลงเวลาทั้งหมด</button>
+          <button id="btnImport" class="btn warn hidden" onclick="importOld()">⬆ ย้ายข้อมูลเดิมในเบราว์เซอร์เข้า MySQL</button>
+        </div>
+        <h3 style="margin-top:24px">🔒 เปลี่ยนรหัสผ่านผู้ดูแลระบบ</h3>
+        <label>รหัสผ่านเดิม</label><input type="password" id="aOld" autocomplete="current-password">
+        <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว)</label><input type="password" id="aNew" autocomplete="new-password">
+        <label>ยืนยันรหัสผ่านใหม่</label><input type="password" id="aNew2" autocomplete="new-password">
+        <div class="row"><button class="btn primary" onclick="changeAdminPass()">เปลี่ยนรหัสผ่าน</button></div>
+      </div>
+      <div class="card" style="max-width:640px;margin-top:16px">
+        <h2>✅ ผู้ตรวจ / ผู้อนุมัติ</h2>
+        <p class="muted" style="margin-top:0">กำหนดขั้นตอนอนุมัติคำขอของพนักงาน (แก้ไขเวลา ลางาน แก้ประวัติ สรุปรายเดือน) คำขอที่เกี่ยวกับเลขบัตร/บัญชีธนาคารและการรีเซ็ตรหัสผ่านให้ผู้ดูแลระบบอนุมัติเท่านั้น</p>
+        <label>รูปแบบ</label>
+        <select id="apFlow"><option value="single">ขั้นตอนเดียว: ผู้อนุมัติคนใดคนหนึ่งอนุมัติได้เลย</option><option value="two">2 ขั้นตอน: ผู้ตรวจ ตรวจก่อน แล้วผู้อนุมัติอนุมัติ</option></select>
+        <table class="apv-table"><thead><tr><th>ตำแหน่ง</th><th>ตรวจได้</th><th>อนุมัติได้</th></tr></thead><tbody id="apRoles"></tbody></table>
+        <div class="row"><button class="btn primary" onclick="saveApproval()">บันทึกขั้นตอนอนุมัติ</button>
+          <button class="btn" onclick="apPreset()">ใช้ค่าแนะนำ: รองประธานตรวจ → ประธานอนุมัติ</button></div>
+        <p class="fm-note">ผู้ตรวจกับผู้อนุมัติของคำขอเดียวกันต้องเป็นคนละคน และอนุมัติคำขอของตัวเองไม่ได้ (ผู้ดูแลระบบข้ามขั้นตอนได้)</p>
+        <h3 style="margin-top:20px">👥 ผู้ถือตำแหน่ง</h3>
+        <div class="apv-list"><table class="apv-table"><tbody id="apPeople"></tbody></table></div>
+      </div>
+      <div class="card" style="max-width:640px;margin-top:16px">
+        <h2>🎨 ธีมและโลโก้</h2>
+        <label>ชื่อระบบ / ชื่อองค์กร (แสดงบนหัวเว็บและหน้าเข้าสู่ระบบ)</label>
+        <input id="bName" maxlength="60" placeholder="เช่น ชมรมคนหูหนวกจังหวัดลพบุรี">
+        <label>สีธีม</label>
+        <div class="swatches" id="bSwatches"></div>
+        <label>โลโก้ (PNG / JPG, ระบบจะย่อให้อัตโนมัติ)</label>
+        <div class="logo-pick">
+          <div class="login-logo" id="bLogoPreview"></div>
+          <input type="file" id="bFile" accept="image/png,image/jpeg,image/webp" onchange="pickLogo(this)" style="width:auto;max-width:100%">
+          <button class="btn small" type="button" onclick="clearLogo()">ใช้โลโก้มาตรฐาน</button>
+        </div>
+        <div class="row"><button class="btn primary" onclick="saveBrand()">บันทึกธีมและโลโก้</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- EMPLOYEE MODAL -->
+<div id="fmModal" class="modal hidden" onclick="if(event.target===this&&!forceChange)closeForm()">
+  <div class="modal-card">
+    <h2 id="fmTitle" style="margin-top:0"></h2>
+    <div id="fmBody"></div>
+    <div class="fm-foot" id="fmFoot"></div>
+  </div>
+</div>
+<div id="empModal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="empModalTitle">เพิ่มพนักงาน</h2>
+    <div class="grid2">
+      <div>
+        <label>รหัสพนักงาน (ใช้เป็น Username)</label><input id="fId">
+        <label>ชื่อ-นามสกุล</label><input id="fName">
+        <label>ตำแหน่ง</label><input id="fPos">
+        <label>แผนก</label><input id="fDept">
+        <label>เบอร์โทร</label><input id="fPhone">
+        <label>รหัสผ่าน (Password)</label><input id="fPass">
+      </div>
+      <div>
+        <label>ลงทะเบียนใบหน้า (แนะนำ 3–5 ภาพ ต่างมุมเล็กน้อย)</label>
+        <div class="cam-box"><video id="regVideo" autoplay muted playsinline></video></div>
+        <div class="row">
+          <button class="btn primary" onclick="captureFace()">📸 บันทึกใบหน้า</button>
+          <button class="btn" onclick="clearFaces()">ล้างใบหน้า</button>
+        </div>
+        <div id="regStatus" class="status">กด "บันทึกใบหน้า" แล้วทำตามคำแนะนำ</div>
+        <div id="faceCount" class="muted" style="margin-top:8px"></div>
+        <div id="faceThumbs" class="thumbs"></div>
+      </div>
+    </div>
+    <div class="row end">
+      <button class="btn" onclick="closeEmpModal()">ยกเลิก</button>
+      <button class="btn primary" onclick="saveEmp()">💾 บันทึกข้อมูล</button>
+    </div>
+  </div>
+</div>
+
+<div id="photoModal" class="modal viewer hidden" onclick="if(event.target===this)closePhoto()">
+  <div class="viewer-card">
+    <img id="photoBig" alt="ภาพถ่ายตอนลงเวลา">
+    <div id="photoCaption"></div>
+    <button class="btn" onclick="closePhoto()">✖ ปิด</button>
+  </div>
+</div>
+<div id="doneModal" class="dlg-wrap hidden" role="alertdialog" aria-labelledby="doneTitle" onclick="if(event.target===this)closeDone()">
+  <div class="dlg ok">
+    <div class="dlg-ico"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="doneTitle"></h2>
+    <img id="donePhoto" class="dlg-photo" alt="ภาพตอนลงเวลา">
+    <div id="doneText"></div>
+    <button class="btn full dlg-btn" id="doneOk" onclick="closeDone()">ตกลง</button>
+    <i class="dlg-bar" id="doneBar"></i>
+  </div>
+</div>
+<div id="toast" class="hidden"></div>
+
+<script>
+/* ================= CONFIG & STORAGE ================= */
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+const $ = s => document.querySelector(s);
+async function api(action, data = {}) {
+  let r, j;
+  try {
+    r = await fetch('api.php?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fa' }, body: JSON.stringify(data) });
+    j = await r.json();
+  } catch { throw 'ติดต่อเซิร์ฟเวอร์ไม่ได้ ตรวจว่าเปิด Apache ใน XAMPP แล้ว'; }
+  if (!r.ok) {
+    if (r.status === 401 && action !== 'login' && session?.role !== 'kiosk') enterKiosk();
+    throw j.error || 'เกิดข้อผิดพลาด';
+  }
+  return j;
+}
+const run = fn => fn().catch(e => toast(e.message || e, 'error'));
+
+/* ================= HELPERS ================= */
+const pad = n => String(n).padStart(2, '0');
+const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hms = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const thDate = s => new Date(s + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let toastTimer;
+const DLG_ICON = {
+  success: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  error: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.2v.1"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M12 6.5v7M12 17.3v.1"/></svg>'
+};
+const DLG_TIPS = [
+  [/ยังไม่ได้บันทึกเข้างาน/, 'กดปุ่ม "เข้างาน" ก่อน แล้วค่อยกด "ออกงาน"'],
+  [/ไม่พบใบหน้า|ยืนยันตัวตน|สแกนไม่สำเร็จ|ไม่ตรงกับ/, 'มองตรงเข้ากล้อง ให้แสงสว่างส่องที่หน้า แล้วลองอีกครั้ง'],
+  [/GPS|ตำแหน่ง|พิกัด/, 'เปิด GPS ของเครื่อง และอนุญาตให้เว็บเข้าถึงตำแหน่ง'],
+  [/นอกพื้นที่/, 'ต้องอยู่ในพื้นที่ทำงานจึงจะลงเวลาได้'],
+  [/กล้อง/, 'อนุญาตการใช้กล้อง และเปิดผ่าน https:// หรือ localhost']
+];
+function toast(msg, type = 'info') {
+  // หน้าต่างแจ้งเตือนกลางจอ: กด "ตกลง" หรือที่พื้นหลังเพื่อปิด / ปิดเองตามแถบเวลา
+  const m = String(msg), t = $('#toast'); clearTimeout(toastTimer);
+  let title = { success: 'สำเร็จ', error: 'ทำรายการไม่สำเร็จ', info: 'แจ้งให้ทราบ' }[type] || 'แจ้งให้ทราบ';
+  let body = esc(m), tip = '';
+  const dup = m.match(/^(.+?) บันทึก(เข้างาน|ออกงาน)แล้วเมื่อเวลา (\d\d:\d\d:\d\d)$/);
+  if (dup) {
+    type = 'warn'; title = `ลงเวลา${dup[2]}ไปแล้ว`;
+    body = `<div class="dlg-name">${esc(dup[1])}</div><div class="dlg-time">${dup[3]}</div><div class="dlg-sub">เวลาที่บันทึกไว้</div>`;
+    tip = dup[2] === 'เข้างาน' ? 'ต้องกด "ออกงาน" ก่อน จึงจะเข้างานรอบใหม่ได้' : 'ถ้ากลับมาทำงานต่อ กด "เข้างาน" เพื่อเริ่มรอบใหม่';
+  } else tip = (DLG_TIPS.find(([re]) => re.test(m)) || [])[1] || '';
+  const ms = type === 'error' || dup ? 7000 : type === 'success' ? 2500 : 3500;
+  t.className = 'dlg-wrap'; t.setAttribute('role', 'alertdialog');
+  t.innerHTML = `<div class="dlg ${type}"><div class="dlg-ico">${DLG_ICON[type] || DLG_ICON.info}</div><h2>${title}</h2>
+    <div class="dlg-msg">${body}</div>${tip && type === 'error' || dup ? `<div class="dlg-tip">💡 ${tip}</div>` : ''}
+    <button class="btn full dlg-btn">ตกลง</button><i class="dlg-bar" style="animation-duration:${ms}ms"></i></div>`;
+  t.onclick = e => { if (e.target === t || e.target.closest('.dlg-btn')) t.classList.add('hidden'); };
+  t.querySelector('.dlg-btn').focus();
+  toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+}
+const setStatus = m => $('#scanStatus').textContent = m;
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+/* ================= AUTH ================= */
+let session = null;
+function login(e) {
+  e.preventDefault();
+  run(async () => {
+    const r = await api('login', { username: $('#username').value.trim(), password: $('#password').value });
+    session = r.user; $('#password').value = ''; enterApp();
+    if (r.defaultPassword) toast('กรุณาเปลี่ยนรหัสผ่านผู้ดูแลที่หน้า "ตั้งค่า"', 'error');
+  });
+}
+function showLogin() {
+  stopAll(); closeDone(); closePhoto(); $('#empModal').classList.add('hidden'); session = null;
+  $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden');
+}
+function logout() { run(async () => { await api('logout'); enterKiosk(); }); }
+// โหมดตู้สแกน: เปิดมาก็สแกนได้ทันที ไม่ต้องล็อกอิน (ผู้ดูแลกดปุ่มมุมขวาบนเพื่อเข้าสู่ระบบ)
+function enterKiosk() {
+  stopAll(); closeDone(); closePhoto(); $('#empModal').classList.add('hidden');
+  session = { role: 'kiosk', id: '', name: '' }; enterApp();
+}
+function requireAdmin() {
+  if (session?.role === 'admin') return true;
+  toast('เฉพาะผู้ดูแลระบบเท่านั้น', 'error'); return false;
+}
+
+/* ================= NAVIGATION ================= */
+const PAGES = {
+  admin: [['scan', 'สแกนใบหน้า'], ['employees', 'จัดการพนักงาน'], ['history', 'ประวัติเข้า-ออก'], ['report', 'รายงานสรุป'], ['requests', 'คำขออนุมัติ'], ['settings', 'ตั้งค่า']],
+  manager: [['scan', 'สแกนใบหน้า'], ['profile', 'ประวัติส่วนตัว'], ['requests', 'คำขอ / อนุมัติ'], ['history', 'ประวัติเข้า-ออก'], ['report', 'รายงานสรุป']],
+  employee: [['scan', 'สแกนใบหน้า'], ['profile', 'ประวัติส่วนตัว'], ['requests', 'คำขอของฉัน'], ['history', 'ประวัติของฉัน'], ['report', 'รายงานของฉัน']],
+  kiosk: [['scan', 'สแกนใบหน้า']]
+};
+function enterApp() {
+  $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
+  const kiosk = session.role === 'kiosk', btn = $('#btnAuth');
+  $('#userName').textContent = kiosk ? '' : `👤 ${session.name} (${ROLE_TH[session.title] || session.id})`;
+  btn.textContent = kiosk ? '🔐 ผู้ดูแลระบบ' : 'ออกจากระบบ'; btn.onclick = kiosk ? showLogin : logout;
+  if (session.mustChange) { stopAll(); document.querySelectorAll('.page').forEach(x => x.classList.add('hidden')); $('#nav').innerHTML = ''; return forcePassword(); }
+  $('#nav').innerHTML = kiosk ? '' : PAGES[session.role].map(([k, t]) => `<button data-p="${k}" data-t="${t}" onclick="showPage('${k}')">${t}</button>`).join('');
+  showPage('scan'); refreshReqBadge();
+}
+function showPage(p) {
+  if (p !== 'settings') applyTheme(savedTheme); // ยกเลิกตัวอย่างธีมที่ยังไม่ได้บันทึก
+  if (!PAGES[session?.role]?.some(([k]) => k === p)) return toast('ไม่มีสิทธิ์เข้าหน้านี้', 'error');
+  stopAll();
+  document.querySelectorAll('.page').forEach(s => s.classList.toggle('hidden', s.id !== 'page-' + p));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.p === p));
+  ({ scan: initScan, employees: renderEmployees, history: initHistory, report: initReport, settings: loadSettingsForm, profile: initProfile, requests: initRequests })[p]();
+}
+
+/* ================= FACE AI & CAMERA ================= */
+let modelsLoaded = false;
+async function loadModels() {
+  if (modelsLoaded) return;
+  setStatus('⏳ กำลังโหลดโมเดล AI จดจำใบหน้า...');
+  await Promise.all([
+    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+    faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+  ]);
+  modelsLoaded = true;
+}
+async function startCamera(v) {
+  stopCamera(v);
+  if (!window.isSecureContext || !navigator.mediaDevices) throw 'กล้องและ GPS ใช้ได้เมื่อเปิดผ่าน https:// หรือ localhost เท่านั้น';
+  v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  await v.play();
+}
+function stopCamera(v) { if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; } }
+function stopAll() { clearInterval(loopTimer); stopCamera($('#scanVideo')); stopCamera($('#regVideo')); }
+const detOpt = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+const detectOne = v => faceapi.detectSingleFace(v, detOpt()).withFaceLandmarks().withFaceDescriptor();
+
+const NO_FACE_MSG = '⚠️ ยังไม่มีใบหน้าในระบบ ให้ไปที่ "จัดการพนักงาน" > แก้ไข > บันทึกใบหน้า > บันทึกข้อมูล';
+function snapshot(v, w = 160, h = 120) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const vw = v.videoWidth || w, vh = v.videoHeight || h, sw = Math.min(vw, vh * w / h), sh = sw * h / w;
+  c.getContext('2d').drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.75);
+}
+
+/* ================= LIVENESS (กะพริบตา 2 ครั้ง + หันหน้าแบบสุ่ม) ================= */
+// วิธีสแกน: 'scan' = อยู่นิ่ง มองตรง (ไม่ต้องกะพริบตา/หันหน้า)  |  'blink' = กะพริบตา 2 ครั้ง + หันหน้า (ปลอดภัยกว่า ต้องใช้อินเทอร์เน็ตโหลด MediaPipe)
+const LIVENESS_MODE = 'scan';
+
+function scanOverlay(video) {
+  const box = video.parentElement; let ov = box.querySelector('.scan-ov');
+  if (!ov) {
+    ov = document.createElement('div'); ov.className = 'scan-ov plain';
+    ov.innerHTML = '<div class="scan-ring"><div class="scan-hole"></div><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="46"/><circle class="fg" cx="50" cy="50" r="46"/></svg></div><div class="scan-txt"></div>';
+    box.appendChild(ov);
+  }
+  return {
+    show: (txt, pct = 0, ok = true) => {
+      ov.classList.remove('plain');
+      ov.querySelector('.scan-txt').innerHTML = txt;
+      const fg = ov.querySelector('.fg'); fg.style.strokeDashoffset = 289 * (1 - pct); fg.style.stroke = ok ? '#22c55e' : '#f59e0b';
+    },
+    hide: () => ov.classList.add('plain') || (ov.querySelector('.scan-txt').textContent = '') || (ov.querySelector('.fg').style.strokeDashoffset = 289)
+  };
+}
+
+// สแกนแบบ Face ID: ให้อยู่นิ่ง มองตรง ในกรอบวงกลมประมาณ 2 วินาที
+async function scanStill(video, say) {
+  const ov = scanOverlay(video), NEED = 14; // จำนวนเฟรมที่นิ่งและมองตรงติดกัน (~2 วินาที)
+  const msg = (a, b) => `<div>${a}</div><div style="font-size:13px;font-weight:400">${b}</div>`;
+  let good = 0, prev = null, first = null, lastGood = null;
+  const end = Date.now() + 25000;
+  try {
+    while (Date.now() < end) {
+      if (!video.srcObject) throw 'ยกเลิกการสแกน';
+      const det = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })).withFaceLandmarks();
+      let problem = null;
+      if (!det) problem = 'ไม่พบใบหน้า';
+      else {
+        const b = det.detection.box, W = video.videoWidth, H = video.videoHeight;
+        const cx = (b.x + b.width / 2) / W, cy = (b.y + b.height / 2) / H, size = b.height / H;
+        const lm = det.landmarks.positions, yaw = (lm[30].x - lm[0].x) / (lm[16].x - lm[0].x);
+        const moved = prev ? Math.hypot(cx - prev.cx, cy - prev.cy) + Math.abs(size - prev.size) : 0;
+        prev = { cx, cy, size };
+        if (size < 0.3) problem = 'ขยับเข้าใกล้กล้องอีกนิด';
+        else if (size > 0.85) problem = 'ถอยออกจากกล้องเล็กน้อย';
+        else if (Math.abs(cx - 0.5) > 0.18 || Math.abs(cy - 0.5) > 0.2) problem = 'ให้ใบหน้าอยู่กลางวงกลม';
+        else if (yaw < 0.36 || yaw > 0.64) problem = 'มองตรงเข้ากล้อง';
+        else if (moved > 0.05) problem = 'อยู่นิ่ง ๆ';
+        if (!problem) { lastGood = det; good++; } else good = 0;
+      }
+      if (good === 1) first = lastGood; // ใบหน้าตอนเริ่มนับ ใช้เทียบว่าเป็นคนเดิมตอนจบ
+      if (problem) ov.show(msg(problem, 'อยู่นิ่ง มองตรง'), 0, false);
+      else ov.show(msg('อยู่นิ่ง มองตรง', 'กำลังสแกนใบหน้า'), good / NEED);
+      say(problem ? '🙂 ' + problem : '🔍 กำลังสแกนใบหน้า อยู่นิ่ง ๆ');
+      if (good >= NEED) {
+        const a = await faceapi.detectSingleFace(video, detOpt()).withFaceLandmarks().withFaceDescriptor();
+        if (!a) { good = 0; continue; }
+        ov.show(msg('✅ สแกนสำเร็จ', ''), 1);
+        return a;
+      }
+      await new Promise(r => setTimeout(r, 60));
+    }
+    throw 'สแกนไม่สำเร็จ (หมดเวลา) กรุณาลองใหม่ในที่ที่มีแสงสว่าง';
+  } finally { setTimeout(ov.hide, 600); }
+}
+
+// MediaPipe Face Landmarker: ให้คะแนนการหลับตาโดยตรง (0 = ลืมตา, 1 = หลับตา)
+const MP_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+let landmarkerPromise;
+function getLandmarker() {
+  return landmarkerPromise ??= (async () => {
+    const mp = await import(MP_URL + '/vision_bundle.mjs');
+    return mp.FaceLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks(MP_URL + '/wasm'), {
+      baseOptions: { modelAssetPath: MP_MODEL }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true
+    });
+  })().catch(e => { landmarkerPromise = null; throw 'โหลดตัวตรวจจับตาไม่ได้ กรุณาตรวจอินเทอร์เน็ต'; });
+}
+const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+
+async function blinkLiveness(video, say) {
+  say('⏳ กำลังเตรียมตัวตรวจจับ...');
+  const landmarker = await getLandmarker();
+  const first = await detectOne(video);
+  if (!first) throw 'ไม่พบใบหน้า กรุณาหันหน้าเข้ากล้อง';
+  const samePerson = async () => {
+    const d = await detectOne(video);
+    if (d && faceapi.euclideanDistance(first.descriptor, d.descriptor) > 0.55) throw 'ใบหน้าเปลี่ยนระหว่างตรวจสอบ กรุณาเริ่มใหม่';
+    return d;
+  };
+  const turn = Math.random() < 0.5 ? 'left' : 'right';
+  let blinks = 0, closed = false, turned = false, open = 1, frames = 0, lastSeen = Date.now();
+  const end = Date.now() + 30000;
+  while (Date.now() < end) {
+    await nextFrame();
+    if (!video.srcObject) throw 'ยกเลิกการตรวจสอบ';
+    const res = landmarker.detectForVideo(video, performance.now());
+    const lm = res.faceLandmarks?.[0];
+    if (!lm) {
+      if (Date.now() - lastSeen > 1500) throw 'ใบหน้าหลุดจากกล้อง กรุณาเริ่มใหม่';
+      continue;
+    }
+    lastSeen = Date.now();
+    // 1 = ปลายจมูก, 234 และ 454 = ขอบหน้าสองข้าง
+    const yaw = (lm[1].x - lm[234].x) / (lm[454].x - lm[234].x);
+    const front = yaw > 0.34 && yaw < 0.66;
+
+    if (blinks < 2) {
+      if (!front) { say('🙂 หันหน้าตรงเข้ากล้อง'); continue; }
+      const score = n => res.faceBlendshapes[0].categories.find(c => c.categoryName === n).score;
+      const eye = (score('eyeBlinkLeft') + score('eyeBlinkRight')) / 2;
+      open = Math.min(open, eye); // ค่าตอนลืมตาของคนนี้
+      if (++frames < 5) continue;
+      if (!closed && eye > Math.max(0.35, open + 0.2)) closed = true;
+      else if (closed && eye < open + 0.12) {
+        closed = false; blinks++;
+        if (blinks === 2 && !(await samePerson())) throw 'ไม่พบใบหน้า กรุณาเริ่มใหม่';
+      }
+      if (blinks < 2) say(`👁️ กะพริบตาตามปกติ (${blinks}/2)`);
+    } else if (!turned) {
+      say(turn === 'left' ? '⬅️ หันหน้าไปทางซ้ายเล็กน้อย' : '➡️ หันหน้าไปทางขวาเล็กน้อย');
+      turned = turn === 'left' ? yaw > 0.64 : yaw < 0.36;
+    } else {
+      say('🙂 หันกลับมามองตรง');
+      if (!front) continue;
+      const last = await samePerson();
+      if (last) return last;
+    }
+  }
+  throw 'ตรวจสอบไม่ผ่าน (หมดเวลา) กรุณาลองใหม่ในที่ที่มีแสงสว่าง';
+}
+
+const checkLiveness = (video, say) => LIVENESS_MODE === 'blink' ? blinkLiveness(video, say) : scanStill(video, say);
+
+/* ================= SCAN PAGE ================= */
+let loopTimer = null, busy = false;
+setInterval(() => {
+  const n = new Date(); $('#clock').textContent = hms(n);
+  $('#dateText').textContent = n.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}, 1000);
+
+async function initScan() {
+  run(() => renderToday(['employee', 'manager'].includes(session.role) ? session.id : null));
+  refreshLocation();
+  try {
+    await loadModels();
+    await startCamera($('#scanVideo'));
+    if (LIVENESS_MODE === 'blink') getLandmarker().catch(() => {}); // โหลดรอไว้ก่อน
+    startLoop();
+  } catch (err) { setStatus('❌ ไม่สามารถเปิดกล้อง/โหลดโมเดลได้: ' + (err.message || err)); }
+}
+function startLoop() {
+  const v = $('#scanVideo'), c = $('#scanCanvas');
+  let working = false;
+  clearInterval(loopTimer);
+  loopTimer = setInterval(async () => {
+    if (busy || working || v.readyState < 2) return;
+    working = true;
+    try {
+      const det = await detectOne(v);
+      if (busy) return;
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      if (!det) { showWho(null); return setStatus('🙂 กรุณามองตรงไปที่กล้อง'); }
+      const { match: m, hasFaces } = await api('identify', { descriptor: Array.from(det.descriptor) });
+      if (busy) return;
+      const b = det.detection.box;
+      ctx.strokeStyle = m ? '#22c55e' : '#ef4444'; ctx.lineWidth = 4; ctx.strokeRect(b.x, b.y, b.width, b.height);
+      showWho(hasFaces ? m || false : null);
+      setStatus(!hasFaces ? NO_FACE_MSG : m ? 'กดปุ่ม "เข้างาน" หรือ "ออกงาน" ได้เลย' : '❓ ไม่รู้จักใบหน้านี้ในระบบ');
+    } catch (err) { setStatus('❌ ' + (err.message || err)); }
+    finally { working = false; }
+  }, 1200);
+}
+
+// ป้ายชื่อบนกล้อง: m = พบ (แสดงชื่อ), false = ไม่รู้จัก, null = ซ่อน
+function showWho(m) {
+  const w = $('#who');
+  if (m === null) return w.classList.add('hidden');
+  w.className = 'who' + (m ? '' : ' unk');
+  w.innerHTML = m ? `✅ ${esc(m.name)}<small>รหัส ${esc(m.id)}</small>` : `❓ ไม่รู้จักใบหน้านี้<small>มองตรงเข้ากล้องและให้แสงสว่างส่องหน้า</small>`;
+}
+
+async function doAttendance(type) {
+  if (busy) return; busy = true; showWho(null);
+  try {
+    const v = $('#scanVideo');
+    if (!modelsLoaded || v.readyState < 2) throw 'ระบบกล้องยังไม่พร้อม';
+    setStatus('🔍 กำลังยืนยันตัวตน...');
+    $('#scanCanvas').getContext('2d').clearRect(0, 0, 9999, 9999);
+    const det = await checkLiveness(v, setStatus);
+    const photo = snapshot(v, 640, 480);
+    setStatus('📍 กำลังระบุพิกัด GPS...');
+    const loc = await getLocation();
+    const r = await api('attend', { type, descriptor: Array.from(det.descriptor), photo, lat: loc.lat, lng: loc.lng, address: loc.address });
+    showDone(type, r.emp, r.date, { ...r.entry, photo });
+    setStatus(`✅ บันทึก${type === 'in' ? 'เข้างาน' : 'ออกงาน'}เรียบร้อย`);
+    await renderToday(r.emp.id, { emp: r.emp, records: r.records, hasFace: true });
+  } catch (err) {
+    toast(err.message || err, 'error'); setStatus('❌ ' + (err.message || err));
+  } finally { busy = false; }
+}
+
+let doneTimer;
+function showDone(type, emp, date, entry) {
+  $('#doneTitle').textContent = `บันทึก${type === 'in' ? 'เข้างาน' : 'ออกงาน'}สำเร็จ`;
+  $('#donePhoto').src = entry.photo;
+  $('#doneText').innerHTML = `<div class="dlg-name">${esc(emp.name)} <span>(${esc(emp.id)})</span></div>
+    <div class="dlg-time">${entry.time.slice(0, 5)}<span style="font-size:20px">:${entry.time.slice(6)}</span></div>
+    <div class="dlg-sub">${thDate(date)} · รอบที่ ${entry.round || 1} ${badge(entry.status)}</div>
+    <div class="dlg-loc">📍 ${esc(entry.address)}</div>`;
+  const bar = $('#doneBar'); bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = ''; bar.style.animationDuration = '8000ms';
+  $('#doneModal').classList.remove('hidden');
+  $('#doneOk').focus();
+  clearTimeout(doneTimer); doneTimer = setTimeout(closeDone, 8000);
+  beep();
+}
+function closeDone() { clearTimeout(doneTimer); $('#doneModal').classList.add('hidden'); }
+function beep() {
+  try {
+    const a = new AudioContext(), o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = 880; g.gain.value = 0.15; o.connect(g).connect(a.destination);
+    o.start(); o.stop(a.currentTime + 0.25); o.onended = () => a.close();
+  } catch { /* เบราว์เซอร์ไม่รองรับเสียง */ }
+}
+
+let todayTimer;
+async function renderToday(empId, pre) {
+  const box = $('#todayInfo'); clearTimeout(todayTimer);
+  if (!empId) { box.innerHTML = 'สแกนใบหน้าเพื่อลงเวลา ระบบจะแสดงสถานะของคุณที่นี่'; return; }
+  const { emp, records = [], hasFace } = pre || await api('today', { empId });
+  if (session.role === 'kiosk') todayTimer = setTimeout(() => renderToday(null), 12000); // ล้างข้อมูลออกจากจอตู้สแกน
+  if (!hasFace) setStatus('⚠️ บัญชีนี้ยังไม่ได้ลงทะเบียนใบหน้า กรุณาติดต่อผู้ดูแลระบบ');
+  const none = '<span class="badge b-gray">ยังไม่ออกงาน</span>';
+  const total = records.reduce((a, r) => a + (r.hours || 0), 0);
+  box.innerHTML = `<b>${esc(emp?.name)}</b> (${esc(empId)}) — ${esc(emp?.position)}` +
+    (records.length ? records.map(r => `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0">
+      <b>รอบที่ ${r.round}</b><br>
+      เข้างาน: <b>${r.checkIn.time}</b> ${badge(r.checkIn.status)}<br>
+      ออกงาน: ${r.checkOut ? `<b>${r.checkOut.time}</b> ${badge(r.checkOut.status)}` : none}
+      ${r.hours ? ` · ${r.hours} ชม.` : ''}</div>`).join('') : '<br><span class="badge b-gray">วันนี้ยังไม่ลงเวลา</span>') +
+    (total ? `<div style="margin-top:8px">ชั่วโมงทำงานรวมวันนี้: <b>${total.toFixed(2)}</b> ชม.</div>` : '');
+}
+
+/* ================= GPS & LOCATION ================= */
+async function reverseGeocode(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=th`);
+    const j = await r.json(); return j.display_name || `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+  } catch { return `${lat.toFixed(6)}, ${lng.toFixed(6)}`; }
+}
+function getLocation() {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej('เบราว์เซอร์ไม่รองรับ GPS');
+    navigator.geolocation.getCurrentPosition(async p => {
+      const lat = p.coords.latitude, lng = p.coords.longitude, accuracy = Math.round(p.coords.accuracy);
+      const s = await api('settings').catch(() => ({})); let distance = null, inArea = true;
+      if (+s.radius > 0) { distance = Math.round(haversine(lat, lng, +s.officeLat, +s.officeLng)); inArea = distance <= +s.radius; }
+      const address = await reverseGeocode(lat, lng);
+      showMap(lat, lng, address, accuracy, distance, inArea);
+      res({ lat, lng, accuracy, address, distance, inArea });
+    }, e => rej('ไม่สามารถระบุตำแหน่งได้: ' + e.message + ' (กรุณาอนุญาตการเข้าถึงตำแหน่ง)'),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+function showMap(lat, lng, address, acc, distance, inArea) {
+  const d = 0.004;
+  $('#mapFrame').src = `https://www.openstreetmap.org/export/embed.html?bbox=${lng - d},${lat - d},${lng + d},${lat + d}&layer=mapnik&marker=${lat},${lng}`;
+  $('#locInfo').innerHTML = `<b>${esc(address)}</b><br>Lat ${lat.toFixed(6)}, Lng ${lng.toFixed(6)} (±${acc} ม.)
+    ${distance !== null ? `<br>ระยะห่างจากที่ทำงาน ${distance} ม. ${inArea ? badge('ในพื้นที่') : badge('นอกพื้นที่')}` : ''}`;
+}
+const refreshLocation = () => getLocation().catch(e => $('#locInfo').textContent = e);
+
+/* ================= EMPLOYEE MANAGEMENT ================= */
+let editingId = null, tempDesc = [], tempPhotos = [], regLive = false, empList = [];
+function renderEmployees() {
+  run(async () => { empList = await api('employees'); drawEmployees(); });
+}
+function drawEmployees() {
+  const q = ($('#empSearch').value || '').toLowerCase();
+  const list = empList.filter(e => (e.id + e.name).toLowerCase().includes(q));
+  $('#empBody').innerHTML = list.map(e => `<tr>
+    <td><b>${esc(e.id)}</b></td><td>${esc(e.name)}${e.approver_role ? ' ' + roleBadge(e.approver_role) : ''}</td><td>${esc(e.position)}</td><td>${esc(e.dept)}</td><td>${esc(e.phone) || '-'}</td>
+    <td>${+e.faces ? badge(`ลงทะเบียนแล้ว (${e.faces})`) : badge('ยังไม่ลงทะเบียน')}</td>
+    <td style="white-space:nowrap"><button class="btn small" onclick="openProfileAdmin('${esc(e.id)}')">ประวัติ</button>
+        <button class="btn small" onclick="resetPw('${esc(e.id)}')" title="ออกรหัสผ่านชั่วคราว">🔑 รีเซ็ตรหัส</button>
+        <button class="btn small warn" onclick="openEmpModal('${esc(e.id)}')">แก้ไข</button>
+        <button class="btn small danger" onclick="deleteEmp('${esc(e.id)}')">ลบ</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="muted">ไม่พบข้อมูล</td></tr>';
+}
+async function openEmpModal(id = null) {
+  if (!requireAdmin()) return;
+  let e = { id: '', name: '', position: '', dept: '', phone: '', descriptors: [], photos: [] };
+  try { if (id) e = await api('employee', { id }); } catch (err) { return toast(err, 'error'); }
+  editingId = id; regLive = false;
+  $('#regStatus').textContent = 'กด "บันทึกใบหน้า" แล้วทำตามคำแนะนำ';
+  $('#empModalTitle').textContent = id ? `แก้ไขข้อมูลพนักงาน ${id}` : 'เพิ่มพนักงานใหม่';
+  $('#fId').value = e.id; $('#fId').disabled = !!id;
+  $('#fName').value = e.name; $('#fPos').value = e.position; $('#fDept').value = e.dept; $('#fPhone').value = e.phone;
+  $('#fPass').value = ''; $('#fPass').placeholder = id ? 'เว้นว่างไว้ = ใช้รหัสเดิม' : 'กำหนดรหัสผ่าน';
+  tempDesc = [...e.descriptors]; tempPhotos = [...e.photos]; updateFaceInfo();
+  $('#empModal').classList.remove('hidden');
+  try { await loadModels(); await startCamera($('#regVideo')); }
+  catch (err) { toast('ไม่สามารถเปิดกล้องได้: ' + (err.message || err), 'error'); }
+}
+function closeEmpModal() { stopCamera($('#regVideo')); $('#empModal').classList.add('hidden'); }
+async function captureFace() {
+  if (!requireAdmin()) return;
+ 
+  const v = $('#regVideo');
+  if (!modelsLoaded || v.readyState < 2) return toast('กล้องยังไม่พร้อม', 'error');
+  if (busy) return; busy = true;
+  const say = m => $('#regStatus').textContent = m;
+  let det;
+  try {
+    // ตรวจว่าเป็นคนจริงครั้งแรกครั้งเดียว ภาพถัดไปต้องเป็นคนเดิม
+    det = regLive ? await detectOne(v) : await checkLiveness(v, say);
+    if (!det) throw 'ไม่พบใบหน้า กรุณาหันหน้าเข้ากล้องให้ชัดเจน';
+    if (regLive && tempDesc.length && faceapi.euclideanDistance(det.descriptor, tempDesc[0]) > 0.55) throw 'ไม่ใช่คนเดียวกับภาพแรก';
+    regLive = true; say('✅ ยืนยันว่าเป็นบุคคลจริงแล้ว');
+  } catch (err) { say('❌ ' + (err.message || err)); return toast(err.message || err, 'error'); }
+  finally { busy = false; }
+  const dup = (await api('identify', { descriptor: Array.from(det.descriptor) }).catch(() => ({}))).match;
+  if (dup && dup.id !== (editingId || $('#fId').value.trim()))
+    return toast(`ใบหน้านี้ซ้ำกับพนักงาน ${dup.id} ${dup.name}`, 'error');
+  tempDesc.push(Array.from(det.descriptor)); tempPhotos.push(snapshot(v));
+  updateFaceInfo(); toast(`ถ่ายภาพที่ ${tempDesc.length} แล้ว อย่าลืมกด "บันทึกข้อมูล"`, 'success');
+}
+function clearFaces() {
+  if (!requireAdmin()) return;
+  regLive = false; tempDesc = []; tempPhotos = []; updateFaceInfo(); }
+function updateFaceInfo() {
+  $('#faceCount').textContent = `บันทึกใบหน้าแล้ว ${tempDesc.length} ภาพ`;
+  $('#faceThumbs').innerHTML = tempPhotos.map(p => `<img src="${p}">`).join('');
+}
+function saveEmp() {
+  if (!requireAdmin()) return;
+  run(async () => {
+    await api('saveEmployee', {
+      isNew: !editingId, id: $('#fId').value.trim(), name: $('#fName').value, position: $('#fPos').value,
+      dept: $('#fDept').value, phone: $('#fPhone').value, password: $('#fPass').value, descriptors: tempDesc, photos: tempPhotos
+    });
+    closeEmpModal(); renderEmployees(); toast('บันทึกข้อมูลพนักงานเรียบร้อย', 'success');
+  });
+}
+function deleteEmp(id) {
+  if (!requireAdmin() || !confirm(`ยืนยันการลบพนักงานรหัส ${id}?`)) return;
+  run(async () => { await api('deleteEmployee', { id }); renderEmployees(); toast('ลบข้อมูลแล้ว', 'info'); });
+}
+
+/* ================= HISTORY ================= */
+function badge(t) {
+  const c = { 'ตรงเวลา': 'b-green', 'ปกติ': 'b-green', 'ในพื้นที่': 'b-green', 'สาย': 'b-red', 'นอกพื้นที่': 'b-red', 'ออกก่อนเวลา': 'b-yellow' }[t]
+         || (t.startsWith('ลงทะเบียนแล้ว') ? 'b-green' : 'b-gray');
+  return `<span class="badge ${c}">${esc(t)}</span>`;
+}
+function initHistory() {
+  const d = new Date(); d.setDate(1);
+  if (!$('#hFrom').value) $('#hFrom').value = ymd(d);
+  if (!$('#hTo').value) $('#hTo').value = ymd();
+  const isAdmin = ['admin', 'manager'].includes(session.role);
+  $('#hEmpWrap').classList.toggle('hidden', !isAdmin);
+  run(async () => {
+    if (isAdmin) $('#hEmp').innerHTML = '<option value="">-- ทั้งหมด --</option>' +
+      (await api('employeeList')).map(e => `<option value="${esc(e.id)}">${esc(e.id)} - ${esc(e.name)}</option>`).join('');
+    renderHistory();
+  });
+}
+let historyRows = [];
+
+/* ================= REPORT ================= */
+let reportRows = [], reportTab = 'day';
+function initReport() {
+  const d = new Date(); d.setDate(1);
+  if (!$('#rFrom').value) $('#rFrom').value = ymd(d);
+  if (!$('#rTo').value) $('#rTo').value = ymd();
+  const isAdmin = ['admin', 'manager'].includes(session.role);
+  $('#rEmpWrap').classList.toggle('hidden', !isAdmin);
+  run(async () => {
+    if (isAdmin && $('#rEmp').options.length === 0) $('#rEmp').innerHTML = '<option value="">-- ทั้งหมด --</option>' +
+      (await api('employeeList')).map(e => `<option value="${esc(e.id)}">${esc(e.id)} - ${esc(e.name)}</option>`).join('');
+    await loadReport();
+  });
+}
+function loadReport() {
+  return run(async () => {
+    reportRows = await api('history', { from: $('#rFrom').value, to: $('#rTo').value, empId: $('#rEmp').value });
+    drawReport();
+  });
+}
+function setReportTab(t) {
+  reportTab = t;
+  $('#rDayWrap').classList.toggle('hidden', t !== 'day'); $('#rEmpWrapTable').classList.toggle('hidden', t !== 'emp');
+  $('#rTabDay').classList.toggle('primary', t === 'day'); $('#rTabEmp').classList.toggle('primary', t === 'emp');
+}
+// รวมแต่ละรอบเป็น "หนึ่งวันต่อหนึ่งคน" ตามตัวค้นหาและสถานะที่เลือก
+function reportData() {
+  const days = [], by = {};
+  for (const r of reportRows) {
+    const k = r.date + '|' + r.empId;
+    if (!by[k]) days.push(by[k] = { date: r.date, empId: r.empId, name: r.name, rounds: [] });
+    by[k].rounds.push(r);
+  }
+  const q = ($('#rSearch').value || '').trim().toLowerCase(), st = $('#rStatus').value;
+  const out = days.map(d => {
+    const first = d.rounds[0].checkIn, closed = d.rounds.filter(r => r.checkOut);
+    const last = closed.length ? closed.reduce((a, b) => a.checkOut.time >= b.checkOut.time ? a : b).checkOut : null;
+    return { ...d, first, last, n: d.rounds.length, open: d.rounds.filter(r => !r.checkOut).length,
+             hours: +d.rounds.reduce((s, r) => s + (r.hours || 0), 0).toFixed(2) };
+  }).filter(d => (!q || (d.empId + ' ' + d.name).toLowerCase().includes(q)) &&
+    (!st || (st === 'open' ? d.open > 0 : st === 'ออกก่อนเวลา' ? d.last?.status === st : d.first?.status === st)));
+  const people = {};
+  for (const d of out) {
+    const p = people[d.empId] ??= { empId: d.empId, name: d.name, days: 0, onTime: 0, late: 0, rounds: 0, open: 0, hours: 0 };
+    p.days++; p.rounds += d.n; p.open += d.open; p.hours += d.hours;
+    if (d.first?.status === 'ตรงเวลา') p.onTime++; else if (d.first?.status === 'สาย') p.late++;
+  }
+  return { days: out, people: Object.values(people).sort((a, b) => a.empId.localeCompare(b.empId)) };
+}
+function drawReport() {
+  const { days, people } = reportData();
+  const hrs = days.reduce((s, d) => s + d.hours, 0);
+  $('#rStats').innerHTML = `
+    <div class="stat"><b>${people.length}</b>พนักงาน</div>
+    <div class="stat"><b>${days.length}</b>วันที่ลงเวลา</div>
+    <div class="stat"><b style="color:#dc2626">${days.filter(d => d.first?.status === 'สาย').length}</b>มาสาย (วัน)</div>
+    <div class="stat"><b>${days.reduce((s, d) => s + d.open, 0)}</b>รอบที่ยังไม่ออกงาน</div>
+    <div class="stat"><b>${hrs.toFixed(1)}</b>ชั่วโมงทำงานรวม</div>`;
+  $('#rDayBody').innerHTML = days.map(d => `<tr>
+    <td>${thDate(d.date)}</td><td>${esc(d.empId)}</td><td>${esc(d.name)}</td>
+    <td><b>${d.first?.time || '-'}</b></td><td>${d.first ? badge(d.first.status) : '-'}</td>
+    <td><b>${d.last?.time || '-'}</b></td><td>${d.last ? badge(d.last.status) : '-'}</td>
+    <td>${d.n}</td><td><b>${d.hours.toFixed(2)}</b></td>
+    <td>${d.open ? badge('ยังไม่ออกงาน ' + d.open + ' รอบ') : ''}</td></tr>`).join('')
+    || '<tr><td colspan="10" class="muted">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>';
+  $('#rEmpBody').innerHTML = people.map(p => `<tr>
+    <td><b>${esc(p.empId)}</b></td><td>${esc(p.name)}</td><td>${p.days}</td><td>${p.onTime}</td>
+    <td>${p.late ? `<span class="badge b-red">${p.late}</span>` : 0}</td><td>${p.rounds}</td><td>${p.open}</td>
+    <td><b>${p.hours.toFixed(2)}</b></td><td>${(p.hours / p.days).toFixed(2)}</td></tr>`).join('')
+    || '<tr><td colspan="9" class="muted">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</td></tr>';
+}
+const REPORT_HEAD = {
+  day: ['วันที่', 'รหัส', 'ชื่อ', 'เข้างานแรก', 'สถานะเข้า', 'ออกงานล่าสุด', 'สถานะออก', 'จำนวนรอบ', 'ชม.ทำงานรวม', 'รอบที่ยังไม่ออกงาน'],
+  emp: ['รหัส', 'ชื่อ', 'วันที่มาทำงาน', 'ตรงเวลา', 'สาย', 'จำนวนรอบ', 'รอบที่ยังไม่ออกงาน', 'ชม.ทำงานรวม', 'เฉลี่ย ชม./วัน']
+};
+function reportSheets() {
+  const { days, people } = reportData();
+  return {
+    day: [REPORT_HEAD.day, ...days.map(d => [d.date, d.empId, d.name, d.first?.time || '', d.first?.status || '', d.last?.time || '', d.last?.status || '', d.n, d.hours, d.open])],
+    emp: [REPORT_HEAD.emp, ...people.map(p => [p.empId, p.name, p.days, p.onTime, p.late, p.rounds, p.open, +p.hours.toFixed(2), +(p.hours / p.days).toFixed(2)])]
+  };
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const reportFile = ext => `report_${reportTab === 'day' ? 'daily' : 'summary'}_${$('#rFrom').value}_${$('#rTo').value}.${ext}`;
+function exportReportCSV() {
+  const rows = reportSheets()[reportTab];
+  if (rows.length < 2) return toast('ไม่มีข้อมูลให้ส่งออก', 'error');
+  const q = v => `"${String(v ?? '').replace(/^[=+@-](?=\D)/, "'$&").replace(/"/g, '""')}"`; // กันสูตร Excel
+  download(new Blob(['\uFEFF' + rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }), reportFile('csv'));
+}
+function exportReportXLSX() {
+  if (!window.XLSX) return toast('โหลดตัวสร้างไฟล์ Excel ไม่ได้ (ต้องใช้อินเทอร์เน็ต) ลองใช้ปุ่ม CSV แทน', 'error');
+  const sheets = reportSheets();
+  if (sheets.day.length < 2) return toast('ไม่มีข้อมูลให้ส่งออก', 'error');
+  const wb = XLSX.utils.book_new();
+  for (const [key, name] of [['day', 'รายวัน'], ['emp', 'สรุปรายคน']]) {
+    const ws = XLSX.utils.aoa_to_sheet(sheets[key]);
+    ws['!cols'] = sheets[key][0].map((h, i) => ({ wch: Math.max(String(h).length + 2, ...sheets[key].slice(1, 50).map(r => String(r[i] ?? '').length + 2)) }));
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  }
+  XLSX.writeFile(wb, `report_${$('#rFrom').value}_${$('#rTo').value}.xlsx`);
+}
+function locCell(x) {
+  if (!x) return '-';
+  if (x.lat === null || x.lat === undefined) return `<span class="muted">${esc(x.address) || '-'}</span>`; // รอบที่แก้ตามคำขอ ไม่มีพิกัด
+  return `<a href="https://maps.google.com/?q=${x.lat},${x.lng}" target="_blank" title="${esc(x.address)}">${esc(x.address.slice(0, 40))}${x.address.length > 40 ? '…' : ''}</a>
+    ${x.distance !== null && x.distance !== undefined ? '<br>' + badge(x.inArea ? 'ในพื้นที่' : 'นอกพื้นที่') : ''}`;
+}
+function photoCell(r, key, label) {
+  return r[key]?.photo ? `<img src="${r[key].photo}" alt="ภาพ${label}" title="กดเพื่อดูภาพ${label}" onclick="openPhoto(${r.id}, '${key}')">` : '';
+}
+function openPhoto(id, key) {
+  const r = historyRows.find(x => x.id === id);
+  if (!r?.[key]?.photo) return;
+  const name = r.name;
+  $('#photoBig').src = r[key].photo;
+  $('#photoCaption').textContent = `${r.empId} ${name} — ${key === 'checkIn' ? 'เข้างาน' : 'ออกงาน'} ${thDate(r.date)} เวลา ${r[key].time}`;
+  $('#photoModal').classList.remove('hidden');
+}
+const closePhoto = () => $('#photoModal').classList.add('hidden');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePhoto(); });
+function renderHistory() { run(loadHistory); }
+async function loadHistory() {
+  const rows = historyRows = await api('history', { from: $('#hFrom').value, to: $('#hTo').value, empId: $('#hEmp').value });
+  // รวมทุกรอบของพนักงานคนเดียวกันในวันเดียวกันไว้ในกลุ่มเดียว (แสดงวันที่ ชื่อ ครั้งเดียว)
+  const groups = [], byKey = {};
+  for (const r of rows) {
+    const k = r.date + '|' + r.empId;
+    if (!byKey[k]) groups.push(byKey[k] = []);
+    byKey[k].push(r);
+  }
+  const first = g => g[0];
+  const late = groups.filter(g => first(g).checkIn?.status === 'สาย').length;
+  const hrs = rows.reduce((s, r) => s + (r.hours || 0), 0);
+  $('#hStats').innerHTML = `
+    <div class="stat"><b>${groups.length}</b>วันที่ลงเวลา</div>
+    <div class="stat"><b>${groups.filter(g => first(g).checkIn?.status === 'ตรงเวลา').length}</b>ตรงเวลา</div>
+    <div class="stat"><b style="color:#dc2626">${late}</b>มาสาย</div>
+    <div class="stat"><b>${rows.filter(r => !r.checkOut).length}</b>รอบที่ยังไม่ออกงาน</div>
+    <div class="stat"><b>${hrs.toFixed(1)}</b>ชั่วโมงทำงานรวม</div>`;
+  const admin = session.role === 'admin';
+  $('#hBody').innerHTML = groups.map(g => {
+    const total = g.reduce((s, r) => s + (r.hours || 0), 0), n = g.length;
+    return g.map((r, i) => `<tr${i === 0 ? ' class="grp"' : ''}>
+    ${i === 0 ? `<td rowspan="${n}" style="white-space:nowrap"><b>${thDate(r.date)}</b><br><span class="muted">${n} รอบ${total ? ` · รวม ${total.toFixed(2)} ชม.` : ''}</span></td>
+      <td rowspan="${n}">${esc(r.empId)}</td><td rowspan="${n}">${esc(r.name)}</td>` : ''}
+    <td>${r.round || i + 1}${r.note ? ` <span title="${esc(r.note)}" style="cursor:help">📝</span>` : ''}</td>
+    <td><b>${r.checkIn?.time || '-'}</b></td><td>${r.checkIn ? badge(r.checkIn.status) : '-'}</td><td>${locCell(r.checkIn)}</td>
+    <td><b>${r.checkOut?.time || '-'}</b></td><td>${r.checkOut ? badge(r.checkOut.status) : r.checkIn ? badge('ยังไม่ออกงาน') : '-'}</td><td>${locCell(r.checkOut)}</td>
+    <td>${r.hours ?? '-'}</td>
+    <td style="white-space:nowrap">${photoCell(r, 'checkIn', 'เข้างาน')} ${photoCell(r, 'checkOut', 'ออกงาน')}</td>
+    <td>${admin ? `<button class="btn small danger" onclick="deleteRecord(${r.id})">ลบ</button>` : ''}</td></tr>`).join('');
+  }).join('') || '<tr><td colspan="13" class="muted">ไม่พบประวัติในช่วงเวลาที่เลือก</td></tr>';
+}
+function deleteRecord(id) {
+  if (!requireAdmin() || !confirm('ยืนยันการลบรายการนี้?')) return;
+  run(async () => { await api('deleteRecord', { id }); renderHistory(); });
+}
+function exportCSV() {
+  const head = ['วันที่', 'รหัส', 'ชื่อ', 'รอบ', 'เวลาเข้า', 'สถานะเข้า', 'Lat เข้า', 'Lng เข้า', 'สถานที่เข้า', 'เวลาออก', 'สถานะออก', 'Lat ออก', 'Lng ออก', 'สถานที่ออก', 'ชั่วโมงทำงาน'];
+  // กันสูตร Excel ที่ขึ้นต้นด้วย = + @
+  const q = v => `"${String(v ?? '').replace(/^[=+@]/, "'$&").replace(/"/g, '""')}"`;
+  const lines = historyRows.map(r => [r.date, r.empId, r.name, r.round,
+    r.checkIn?.time, r.checkIn?.status, r.checkIn?.lat, r.checkIn?.lng, r.checkIn?.address,
+    r.checkOut?.time, r.checkOut?.status, r.checkOut?.lat, r.checkOut?.lng, r.checkOut?.address, r.hours].map(q).join(','));
+  const blob = new Blob(['\uFEFF' + [head.map(q).join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `attendance_${ymd()}.csv`; a.click();
+}
+
+/* ================= SETTINGS ================= */
+function loadSettingsForm() {
+  $('#btnImport').classList.toggle('hidden', !localStorage.getItem('fa_employees'));
+  run(async () => {
+    const s = await api('settings');
+    $('#sStart').value = s.workStart; $('#sEnd').value = s.workEnd; $('#sLat').value = s.officeLat;
+    $('#sLng').value = s.officeLng; $('#sRadius').value = s.radius; $('#sThreshold').value = s.threshold; $('#sStrict').checked = +s.strict === 1;
+    renderBrandForm(s); loadApprovalForm();
+  });
+}
+const ROLE_TH = { manager: 'ผู้จัดการ', vice: 'รองประธาน', president: 'ประธาน' }, ROLE_CLS = { manager: 'b-green', vice: 'b-blue', president: 'b-yellow' };
+const roleBadge = r => ROLE_TH[r] ? `<span class="badge ${ROLE_CLS[r]}">${ROLE_TH[r]}</span>` : '';
+async function loadApprovalForm() {
+  const [c, list] = await Promise.all([api('approvalConfig'), api('employees')]);
+  $('#apFlow').value = c.flow;
+  $('#apRoles').innerHTML = Object.entries(ROLE_TH).map(([k, t]) => `<tr><td><b>${t}</b></td>
+    <td><input type="checkbox" data-r="check" value="${k}" ${c.check.includes(k) ? 'checked' : ''} style="width:auto"></td>
+    <td><input type="checkbox" data-r="approve" value="${k}" ${c.approve.includes(k) ? 'checked' : ''} style="width:auto"></td></tr>`).join('');
+  $('#apPeople').innerHTML = list.map(e => `<tr><td>${esc(e.id)}</td><td>${esc(e.name)}</td><td><select onchange="setApprover('${esc(e.id)}', this.value)">
+    <option value="">- ไม่เป็นผู้อนุมัติ -</option>${Object.entries(ROLE_TH).map(([k, t]) => `<option value="${k}" ${e.approver_role === k ? 'selected' : ''}>${t}</option>`).join('')}</select></td></tr>`).join('')
+    || '<tr><td class="muted">ยังไม่มีพนักงาน</td></tr>';
+}
+const apChecked = k => [...document.querySelectorAll(`#apRoles input[data-r=${k}]:checked`)].map(i => i.value);
+function apPreset() {
+  $('#apFlow').value = 'two';
+  document.querySelectorAll('#apRoles input').forEach(i => i.checked = (i.dataset.r === 'check' && ['manager', 'vice'].includes(i.value)) || (i.dataset.r === 'approve' && i.value === 'president'));
+}
+function saveApproval() {
+  if (!requireAdmin()) return;
+  run(async () => { await api('saveApproval', { flow: $('#apFlow').value, check: apChecked('check'), approve: apChecked('approve') }); toast('บันทึกขั้นตอนอนุมัติแล้ว', 'success'); });
+}
+function setApprover(id, role) {
+  if (!requireAdmin()) return;
+  run(async () => { await api('setApprover', { id, role }); toast(role ? `ตั้งเป็น${ROLE_TH[role]}แล้ว` : 'ยกเลิกตำแหน่งผู้อนุมัติแล้ว', 'success'); });
+}
+function saveSettings() {
+  if (!requireAdmin()) return;
+  run(async () => {
+    await api('saveSettings', {
+      workStart: $('#sStart').value, workEnd: $('#sEnd').value, officeLat: +$('#sLat').value, officeLng: +$('#sLng').value,
+      radius: +$('#sRadius').value || 0, threshold: +$('#sThreshold').value || 0.5, strict: $('#sStrict').checked
+    });
+    toast('บันทึกการตั้งค่าแล้ว', 'success');
+  });
+}
+function useCurrentAsOffice() {
+  if (!requireAdmin()) return;
+  navigator.geolocation.getCurrentPosition(p => {
+    $('#sLat').value = p.coords.latitude.toFixed(6); $('#sLng').value = p.coords.longitude.toFixed(6);
+    toast('ดึงตำแหน่งปัจจุบันแล้ว กด "บันทึกการตั้งค่า" เพื่อยืนยัน', 'info');
+  }, e => toast('ระบุตำแหน่งไม่ได้: ' + e.message, 'error'), { enableHighAccuracy: true });
+}
+function resetAttendance() {
+  if (!requireAdmin() || !confirm('ต้องการล้างประวัติการลงเวลาทั้งหมดใช่หรือไม่?')) return;
+  run(async () => { await api('resetAttendance'); toast('ล้างประวัติแล้ว', 'info'); });
+}
+function changeAdminPass() {
+  if (!requireAdmin()) return;
+  if ($('#aNew').value !== $('#aNew2').value) return toast('รหัสผ่านใหม่ไม่ตรงกัน', 'error');
+  run(async () => {
+    await api('changePassword', { old: $('#aOld').value, new: $('#aNew').value });
+    $('#aOld').value = $('#aNew').value = $('#aNew2').value = '';
+    toast('เปลี่ยนรหัสผ่านแล้ว', 'success');
+  });
+}
+/* ย้ายข้อมูลจากเวอร์ชันเดิม (localStorage) ส่งทีละรายการ ไม่ลบข้อมูลต้นฉบับ */
+function importOld() {
+  if (!confirm('ย้ายพนักงานและประวัติในเบราว์เซอร์นี้เข้า MySQL?')) return;
+  run(async () => {
+    const read = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+    let ne = 0, na = 0; const skipped = [];
+    for (const employee of read('fa_employees')) {
+      try { ne += (await api('import', { employee })).employees; } catch (e) { skipped.push(`${employee.id}: ${e}`); }
+    }
+    for (const record of read('fa_attendance')) {
+      try { na += (await api('import', { record })).records; } catch (e) { skipped.push(`${record.empId} ${record.date}: ${e}`); }
+    }
+    alert(`ย้ายแล้ว: พนักงาน ${ne} คน, ประวัติ ${na} รายการ` + (skipped.length ? `\nไม่สำเร็จ:\n${skipped.join('\n')}` : ''));
+  });
+}
+
+/* ================= BRAND (ธีม + โลโก้) ================= */
+const LOGO_SVG = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V9a3 3 0 013-3h7M32 6h7a3 3 0 013 3v7M42 32v7a3 3 0 01-3 3h-7M16 42H9a3 3 0 01-3-3v-7"/><circle cx="24" cy="19.5" r="6"/><path d="M12.5 35c1.8-5 6-7.5 11.5-7.5S33.7 30 35.5 35"/></svg>';
+const THEMES = {
+  blue: ['น้ำเงิน', '#1e3a8a', '#2563eb', '#dbeafe'], emerald: ['เขียวมรกต', '#065f46', '#059669', '#d1fae5'],
+  teal: ['เขียวน้ำทะเล', '#115e59', '#0d9488', '#ccfbf1'], violet: ['ม่วง', '#4c1d95', '#7c3aed', '#ede9fe'],
+  sunset: ['ส้ม', '#9a3412', '#ea580c', '#ffedd5'], rose: ['ชมพูแดง', '#9f1239', '#e11d48', '#ffe4e6']
+};
+let brandDraft = { theme: 'blue', logo: null }; // logo: null = ไม่เปลี่ยน, '' = ลบ, 'data:...' = โลโก้ใหม่
+function logoHTML(logo) { return logo ? `<img src="${esc(logo)}" alt="โลโก้">` : LOGO_SVG; }
+function applyTheme(t) {
+  const [, dark, brand, soft] = THEMES[t] || THEMES.blue, r = document.documentElement.style;
+  const mt = $('#metaTheme'); if (mt) mt.content = dark;
+  r.setProperty('--brand-dark', dark); r.setProperty('--brand', brand); r.setProperty('--brand-soft', soft);
+}
+let savedTheme = 'blue';
+function applyBrand(b = {}) {
+  savedTheme = b.theme;
+  const name = b.appName || 'FaceTime Attendance';
+  applyTheme(b.theme);
+  $('#brandName').textContent = name; $('#loginName').textContent = name; document.title = name + ' - ระบบลงเวลาด้วยใบหน้า';
+  for (const [id, cls] of [['#brandLogo', 'logo-mark'], ['#loginLogo', 'login-logo']]) {
+    const el = $(id); el.className = cls + (b.appLogo ? ' img' : ''); el.innerHTML = logoHTML(b.appLogo);
+  }
+  try { localStorage.setItem('fa_brand', JSON.stringify({ appName: b.appName, theme: b.theme, appLogo: (b.appLogo || '').length < 150000 ? b.appLogo : undefined })); } catch {}
+}
+function loadBrand() {
+  try { applyBrand(JSON.parse(localStorage.getItem('fa_brand') || '{}')); } catch { applyBrand({}); } // แสดงทันที ไม่กะพริบ
+  api('settings').then(applyBrand, () => {});
+}
+function renderBrandForm(s) {
+  brandDraft = { theme: THEMES[s.theme] ? s.theme : 'blue', logo: null, current: s.appLogo || '' };
+  $('#bName').value = s.appName || '';
+  drawSwatches(); drawLogoPreview();
+}
+function drawSwatches() {
+  $('#bSwatches').innerHTML = Object.entries(THEMES).map(([k, [n, dark, brand]]) =>
+    `<button type="button" class="swatch${k === brandDraft.theme ? ' on' : ''}" title="${n}" aria-label="${n}" style="background:linear-gradient(135deg,${dark},${brand})" onclick="pickTheme('${k}')"></button>`).join('');
+}
+function pickTheme(k) { brandDraft.theme = k; applyTheme(k); drawSwatches(); } // เห็นผลทันที ยังไม่บันทึกจนกดปุ่ม
+function drawLogoPreview() {
+  const logo = brandDraft.logo !== null ? brandDraft.logo : brandDraft.current;
+  const el = $('#bLogoPreview'); el.className = 'login-logo' + (logo ? ' img' : ''); el.innerHTML = logoHTML(logo);
+}
+function pickLogo(input) {
+  const f = input.files[0]; if (!f) return;
+  if (f.size > 5e6) return toast('ไฟล์ใหญ่เกินไป (สูงสุด 5 MB)', 'error');
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    brandDraft.logo = c.toDataURL('image/png'); drawLogoPreview(); URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => toast('อ่านไฟล์รูปไม่ได้', 'error');
+  img.src = URL.createObjectURL(f);
+}
+function clearLogo() { brandDraft.logo = ''; $('#bFile').value = ''; drawLogoPreview(); }
+function saveBrand() {
+  if (!requireAdmin()) return;
+  run(async () => {
+    await api('saveBrand', { appName: $('#bName').value, theme: brandDraft.theme, appLogo: brandDraft.logo });
+    applyBrand(await api('settings'));
+    toast('บันทึกธีมและโลโก้แล้ว', 'success');
+  });
+}
+
+
+/* ================= ประวัติส่วนตัว + คำขออนุมัติ ================= */
+const canDecide = () => ['admin', 'manager'].includes(session?.role);
+const FIELD_TH = { nickname: 'ชื่อเล่น', phone: 'เบอร์โทร', email: 'อีเมล', address: 'ที่อยู่', birth_date: 'วันเกิด', emer_name: 'ผู้ติดต่อฉุกเฉิน', emer_phone: 'เบอร์ฉุกเฉิน',
+  photo: 'รูปโปรไฟล์', id_card: 'เลขบัตรประชาชน', bank_name: 'ธนาคาร', bank_acc: 'เลขบัญชี', name: 'ชื่อ-นามสกุล', position: 'ตำแหน่ง', dept: 'แผนก', emp_type: 'ประเภทการจ้าง', start_date: 'วันเริ่มงาน' };
+const REQ_TYPE = { pwreset: ['🔑', 'ขอรีเซ็ตรหัสผ่าน'], time: ['🕒', 'แก้ไขเวลา / ลืมลงเวลา'], leave: ['🏖️', 'ลางาน'], profile: ['🪪', 'แก้ไขประวัติส่วนตัว'], timesheet: ['📅', 'สรุปเวลาทำงานรายเดือน'] };
+const REQ_ST = { pending: ['รอตรวจ/อนุมัติ', 'b-yellow'], checked: ['ตรวจแล้ว รออนุมัติ', 'b-blue'], approved: ['อนุมัติแล้ว', 'b-green'], rejected: ['ไม่อนุมัติ', 'b-red'], cancelled: ['ยกเลิก', 'b-gray'] };
+const val = id => $('#' + id).value.trim();
+const thDT = s => s ? `${thDate(s.slice(0, 10))} ${s.slice(11, 16)}` : '-';
+const thMonth = m => { const [y, mo] = m.split('-'); return new Date(+y, +mo - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' }); };
+
+function openForm(title, body, btns) {
+  $('#fmTitle').textContent = title; $('#fmBody').innerHTML = body;
+  const f = $('#fmFoot'); f.innerHTML = '';
+  btns.forEach(b => {
+    const el = document.createElement('button'); el.className = 'btn ' + (b.cls || ''); el.textContent = b.label;
+    el.onclick = async () => { el.disabled = true; try { await b.fn(); } catch (e) { toast(e.message || e, 'error'); } el.disabled = false; };
+    f.append(el);
+  });
+  $('#fmModal').classList.remove('hidden');
+}
+const closeForm = () => $('#fmModal').classList.add('hidden');
+const cancelBtn = { label: 'ยกเลิก', fn: closeForm };
+
+async function refreshReqBadge() {
+  if (!canDecide()) return;
+  try {
+    const { pending } = await api('requestCount'), b = document.querySelector('#nav button[data-p="requests"]');
+    if (b) b.innerHTML = esc(b.dataset.t) + (pending ? `<span class="bdg">${pending}</span>` : '');
+  } catch {}
+}
+
+/* ---- ประวัติส่วนตัว ---- */
+let pfPhoto; // undefined = ไม่เปลี่ยน, '' = ลบรูป, 'data:...' = รูปใหม่
+function readPhoto(file) {
+  return new Promise((ok, no) => {
+    if (!file) return ok(undefined);
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), m = Math.min(img.width, img.height);
+      x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 256, 256); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .85));
+    };
+    img.onerror = () => no('อ่านไฟล์รูปไม่ได้'); img.src = url;
+  });
+}
+async function pickPhoto(inp) {
+  try { pfPhoto = await readPhoto(inp.files[0]); } catch (e) { return toast(e, 'error'); }
+  $('#fmPhotoPrev').innerHTML = pfPhoto ? `<img class="pf-photo" src="${pfPhoto}">` : '';
+}
+const avatar = p => p.photo ? `<img class="pf-photo" src="${p.photo}">` : `<div class="pf-photo">${esc((p.name || '?').trim()[0] || '?')}</div>`;
+
+function initProfile() {
+  run(async () => {
+    const dec = canDecide();
+    $('#pfPick').classList.toggle('hidden', !dec);
+    if (dec) {
+      const list = await api('employeeList');
+      $('#pfEmp').innerHTML = list.map(e => `<option value="${esc(e.id)}"${e.id === session.id ? ' selected' : ''}>${esc(e.id)} - ${esc(e.name)}</option>`).join('');
+    }
+    await loadProfile(session.id);
+  });
+}
+let curProfile = null;
+function loadProfile(id) {
+  return run(async () => { curProfile = await api('profile', { id }); drawProfile(curProfile); });
+}
+function drawProfile(p) {
+  const row = (k, v) => `<dt>${k}</dt><dd>${v ? esc(v) : '<span class="muted">-</span>'}</dd>`, mine = p.id === session.id;
+  $('#pfBox').innerHTML = `
+    <div class="pf-head">${avatar(p)}
+      <div style="flex:1;min-width:200px"><div style="font-size:22px;font-weight:600">${esc(p.name)}${p.nickname ? ` <span class="muted">(${esc(p.nickname)})</span>` : ''}</div>
+        <div class="muted">รหัส ${esc(p.id)} · ${esc(p.position) || 'ไม่ระบุตำแหน่ง'}${p.dept ? ' · ' + esc(p.dept) : ''}</div>
+        <div style="margin-top:6px">${p.approver_role ? roleBadge(p.approver_role) + ' ' : ''}${p.pending ? '<span class="badge b-yellow">มีคำขอแก้ไขรออนุมัติ</span>' : ''}</div></div>
+      ${mine ? `<div class="row" style="margin:0"><button class="btn primary" onclick="profileForm()" ${p.pending ? 'disabled title="มีคำขอที่รออนุมัติอยู่"' : ''}>✏️ ขอแก้ไขข้อมูล</button><button class="btn" onclick="passwordForm()">🔑 เปลี่ยนรหัสผ่าน</button></div>` : ''}
+    </div>
+    <div class="pf-grid">
+      <div class="pf-sec"><h3>📞 ข้อมูลติดต่อ</h3><dl>${row('เบอร์โทร', p.phone)}${row('อีเมล', p.email)}${row('ที่อยู่', p.address)}${row('ผู้ติดต่อฉุกเฉิน', p.emer_name)}${row('เบอร์ฉุกเฉิน', p.emer_phone)}</dl></div>
+      <div class="pf-sec"><h3>💼 ข้อมูลการทำงาน</h3><dl>${row('ตำแหน่ง', p.position)}${row('แผนก', p.dept)}${row('ประเภทการจ้าง', p.emp_type)}${row('วันเริ่มงาน', p.start_date && thDate(p.start_date))}</dl>
+        <div class="fm-note">ข้อมูลการทำงานแก้ไขได้โดยผู้ดูแลระบบเท่านั้น</div></div>
+      <div class="pf-sec"><h3>🎂 ข้อมูลส่วนบุคคล</h3><dl>${row('วันเกิด', p.birth_date && thDate(p.birth_date))}</dl></div>
+      <div class="pf-sec"><h3>🔒 ข้อมูลสำคัญ</h3><dl>${row('เลขบัตรประชาชน', p.id_card)}${row('ธนาคาร', p.bank_name)}${row('เลขบัญชี', p.bank_acc)}</dl>
+        <div class="fm-note">${p.full ? 'การแก้ไขข้อมูลส่วนนี้ต้องให้ผู้ดูแลระบบอนุมัติ' : 'แสดงบางส่วนเท่านั้น เห็นครบเฉพาะเจ้าของและผู้ดูแลระบบ'}</div></div>
+    </div>`;
+}
+const fld = (id, label, v = '', extra = '') => `<label>${label}</label><input id="${id}" value="${esc(v)}" ${extra}>`;
+function photoField(p) {
+  pfPhoto = undefined;
+  return `<label>รูปโปรไฟล์</label><div class="row" style="margin:0;align-items:center"><span id="fmPhotoPrev">${p.photo ? `<img class="pf-photo" src="${p.photo}">` : ''}</span>
+    <input type="file" accept="image/*" onchange="pickPhoto(this)" style="flex:1"> ${p.photo ? '<button class="btn small" type="button" onclick="pfPhoto=\'\';$(\'#fmPhotoPrev\').innerHTML=\'\'">ลบรูป</button>' : ''}</div>`;
+}
+const basicFields = p => fld('pfNick', 'ชื่อเล่น', p.nickname) + fld('pfPhone', 'เบอร์โทร', p.phone, 'inputmode="tel"') + fld('pfEmail', 'อีเมล', p.email, 'type="email"') +
+  `<label>ที่อยู่</label><textarea id="pfAddr">${esc(p.address)}</textarea>` + fld('pfBirth', 'วันเกิด', p.birth_date, `type="date" max="${ymd()}"`) +
+  fld('pfEmN', 'ผู้ติดต่อฉุกเฉิน (ชื่อ)', p.emer_name) + fld('pfEmP', 'เบอร์ผู้ติดต่อฉุกเฉิน', p.emer_phone, 'inputmode="tel"');
+const secretFields = p => fld('pfCard', 'เลขบัตรประชาชน (13 หลัก)', p.id_card, 'inputmode="numeric" maxlength="17" autocomplete="off"') +
+  fld('pfBank', 'ธนาคาร', p.bank_name) + fld('pfAcc', 'เลขบัญชีธนาคาร', p.bank_acc, 'inputmode="numeric" autocomplete="off"');
+const basicData = () => ({ nickname: val('pfNick'), phone: val('pfPhone'), email: val('pfEmail'), address: val('pfAddr'), birth_date: val('pfBirth'), emer_name: val('pfEmN'), emer_phone: val('pfEmP'),
+  id_card: val('pfCard'), bank_name: val('pfBank'), bank_acc: val('pfAcc') });
+
+// พนักงานส่งคำขอแก้ไขประวัติตัวเอง
+function profileForm() {
+  const p = curProfile;
+  openForm('ขอแก้ไขประวัติส่วนตัว', basicFields(p) + photoField(p) + secretFields(p) +
+    `<div class="fm-note">แก้เลขบัตร/ธนาคาร/บัญชี ต้องให้ผู้ดูแลระบบอนุมัติ ส่วนข้อมูลอื่นผู้จัดการอนุมัติได้</div>` + `<label>เหตุผล / หมายเหตุ</label><textarea id="pfWhy"></textarea>`,
+    [cancelBtn, { label: 'ส่งคำขอ', cls: 'primary', fn: async () => {
+      const f = basicData(); if (pfPhoto !== undefined) f.photo = pfPhoto;
+      await api('requestCreate', { type: 'profile', fields: f, reason: val('pfWhy') });
+      closeForm(); toast('ส่งคำขอแล้ว รอผู้ตรวจ/ผู้อนุมัติดำเนินการ', 'success'); loadProfile(p.id); refreshReqBadge();
+    } }]);
+}
+// ผู้ดูแลระบบแก้ไขตรง ๆ (ไม่ต้องอนุมัติ)
+function openProfileAdmin(id) {
+  if (!requireAdmin()) return;
+  run(async () => {
+    const p = await api('profile', { id });
+    openForm(`ประวัติส่วนตัว ${p.name} (${p.id})`, fld('pfName', 'ชื่อ-นามสกุล', p.name) + fld('pfPos', 'ตำแหน่ง', p.position) + fld('pfDept', 'แผนก', p.dept) +
+      fld('pfType', 'ประเภทการจ้าง (เช่น ประจำ, ชั่วคราว)', p.emp_type) + fld('pfStart', 'วันเริ่มงาน', p.start_date, 'type="date"') +
+      `<label>ตำแหน่งผู้ตรวจ / ผู้อนุมัติ</label><select id="pfRole"><option value="">- ไม่เป็นผู้อนุมัติ -</option>${Object.entries(ROLE_TH).map(([k, t]) => `<option value="${k}" ${p.approver_role === k ? 'selected' : ''}>${t}</option>`).join('')}</select>` +
+      basicFields(p) + photoField(p) + secretFields(p),
+      [cancelBtn, { label: 'บันทึก', cls: 'primary', fn: async () => {
+        const d = { id, ...basicData(), name: val('pfName'), position: val('pfPos'), dept: val('pfDept'), emp_type: val('pfType'), start_date: val('pfStart'), approver_role: $('#pfRole').value };
+        if (pfPhoto !== undefined) d.photo = pfPhoto;
+        await api('saveProfile', d); closeForm(); toast('บันทึกประวัติส่วนตัวแล้ว', 'success'); renderEmployees();
+      } }]);
+  });
+}
+
+/* ---- คำขอ ---- */
+let reqTab = 'mine';
+let apvCfg = { flow: 'single', check: [], approve: [], holders: {} };
+function initRequests() {
+  api('approvalConfig').then(c => { apvCfg = c; if (!$('#page-requests').classList.contains('hidden')) loadRequests(); }).catch(() => {});
+  const dec = canDecide(), admin = session.role === 'admin';
+  $('#reqNew').classList.toggle('hidden', admin);
+  const tabs = [['mine', 'คำขอของฉัน'], ...(dec ? [['inbox', 'รอดำเนินการ'], ['all', 'ทั้งหมด']] : [])].filter(t => !(admin && t[0] === 'mine'));
+  if (!tabs.some(t => t[0] === reqTab)) reqTab = tabs[0][0];
+  if (dec && !window._reqTabInit) { reqTab = 'inbox'; window._reqTabInit = true; }
+  $('#reqTabs').innerHTML = tabs.map(([k, t]) => `<button class="btn ${k === reqTab ? 'on' : ''}" onclick="reqTab='${k}';initRequests()">${t}</button>`).join('');
+  $('#reqFilter').classList.toggle('hidden', reqTab === 'inbox');
+  loadRequests();
+}
+function loadRequests() {
+  return run(async () => {
+    const { list, pending } = await api('requestList', { scope: reqTab, status: reqTab === 'inbox' ? '' : $('#reqStatus').value });
+    drawRequests(list); refreshReqBadge();
+  });
+}
+function reqBody(r) {
+  const d = r.data;
+  if (r.type === 'pwreset') return 'พนักงานแจ้งว่าลืมรหัสผ่าน เมื่ออนุมัติ ระบบจะออก<b>รหัสผ่านชั่วคราว</b>ให้ ให้แจ้งพนักงานโดยตรง และพนักงานต้องตั้งรหัสใหม่ตอนเข้าสู่ระบบครั้งแรก';
+  if (r.type === 'time') return `วันที่ <b>${thDate(d.date)}</b> · ${{ in: 'ลืมลงเวลาเข้างาน', out: 'ลืมลงเวลาออกงาน', both: 'ลืมลงเวลาทั้งเข้าและออก' }[d.kind]}<br>` +
+    `${d.in ? `เข้างาน <b>${d.in}</b> ` : ''}${d.out ? `ออกงาน <b>${d.out}</b>` : ''}`;
+  if (r.type === 'leave') return `<b>${esc(d.kind)}</b> ${thDate(d.from)}${d.to !== d.from ? ' – ' + thDate(d.to) : ''} (${d.days} วัน)`;
+  if (r.type === 'timesheet') { const s = d.summary; return `เดือน <b>${thMonth(d.month)}</b><br>มาทำงาน ${s.days} วัน (ตรงเวลา ${s.onTime} · สาย ${s.late}) · ${s.rounds} รอบ${s.open ? ` · <span style="color:#dc2626">ยังไม่ออกงาน ${s.open} รอบ</span>` : ''} · รวม <b>${s.hours}</b> ชม.`; }
+  return d.changes.map(c => c.photo !== undefined ? `<div class="chg">${FIELD_TH.photo}: ${c.photo ? `<img src="${c.photo}">` : '(ลบรูป)'}</div>`
+    : c.sensitive ? `<div class="chg">🔒 ${FIELD_TH[c.field]}${c.to !== null && c.to !== undefined ? ` → <b>${esc(c.to) || '(ลบ)'}</b>` : ' (เปลี่ยนแปลง)'}</div>`
+    : `<div class="chg">${FIELD_TH[c.field] || c.field}: <s>${esc(c.from) || '-'}</s> → <b>${esc(c.to) || '(ลบ)'}</b></div>`).join('');
+}
+function drawRequests(list) {
+  const showName = reqTab !== 'mine';
+  $('#reqList').innerHTML = list.map(r => {
+    const [stT, stC] = REQ_ST[r.status], [ico, tt] = REQ_TYPE[r.type];
+    return `<div class="req ${r.status}">
+      <div class="req-top"><b>${ico} ${tt}${showName ? ` · ${esc(r.name)} (${esc(r.empId)})` : ''}</b><span class="badge ${stC}">${stT}</span></div>
+      <div class="req-body">${reqBody(r)}${r.reason ? `<div class="muted">เหตุผล: ${esc(r.reason)}</div>` : ''}</div>
+      ${r.adminOnly && ['pending', 'checked'].includes(r.status) ? '<div class="req-meta">⚠️ ข้อมูลสำคัญ ต้องให้ผู้ดูแลระบบอนุมัติ</div>' : flowBar(r)}
+      <div class="req-meta">ส่งเมื่อ ${thDT(r.createdAt)}${r.decidedAt ? ` · ${r.status === 'cancelled' ? 'ยกเลิก' : 'ดำเนินการ'}เมื่อ ${thDT(r.decidedAt)}${r.decidedBy ? ' โดย ' + esc(r.decidedBy) : ''}` : ''}${r.checkedAt ? `<br>🔍 ตรวจโดย ${esc(r.checkedBy)} เมื่อ ${thDT(r.checkedAt)}${r.checkNote ? ' · ' + esc(r.checkNote) : ''}` : ''}${r.note ? `<br>หมายเหตุ: ${esc(r.note)}` : ''}</div>
+      ${r.canDecide || r.canCancel ? `<div class="req-act">${(r.actions || []).includes('check') ? `<button class="btn primary small" onclick="decideForm(${r.id},'check')">🔍 ตรวจแล้ว ส่งต่อ</button>` : ''}${(r.actions || []).includes('approve') ? `<button class="btn success small" onclick="decideForm(${r.id},'approve')">✅ อนุมัติ</button>` : ''}${(r.actions || []).includes('reject') ? `<button class="btn danger small" onclick="decideForm(${r.id},'reject')">❌ ไม่อนุมัติ</button>` : ''}
+        ${r.canCancel ? `<button class="btn small" onclick="cancelReq(${r.id})">ยกเลิกคำขอ</button>` : ''}</div>` : ''}</div>`;
+  }).join('') || '<p class="muted" style="margin-top:16px">ไม่มีคำขอ</p>';
+}
+function flowBar(r) {
+  if (apvCfg.flow !== 'two' || !['pending', 'checked'].includes(r.status)) return '';
+  const names = k => (apvCfg[k] || []).map(x => ROLE_TH[x]).join(', ') || '-';
+  return `<div class="flow"><span class="${r.status === 'pending' ? 'on' : 'done'}">① ตรวจ: ${names('check')}</span>→<span class="${r.status === 'checked' ? 'on' : ''}">② อนุมัติ: ${names('approve')}</span></div>`;
+}
+function decideForm(id, decision) {
+  const ok = decision === 'approve', chk = decision === 'check';
+  openForm(chk ? 'ตรวจคำขอ' : ok ? 'อนุมัติคำขอ' : 'ไม่อนุมัติคำขอ', `<label>${decision === 'reject' ? 'เหตุผลที่ไม่อนุมัติ (จำเป็น)' : 'หมายเหตุ (ไม่บังคับ)'}</label><textarea id="dcNote"></textarea>${chk ? '<div class="fm-note">เมื่อตรวจแล้ว คำขอจะส่งต่อให้ผู้อนุมัติ</div>' : ''}`,
+    [cancelBtn, { label: chk ? 'ยืนยัน ตรวจแล้ว' : ok ? 'ยืนยันอนุมัติ' : 'ยืนยันไม่อนุมัติ', cls: chk ? 'primary' : ok ? 'success' : 'danger', fn: async () => {
+      const r = await api('requestDecide', { id, decision, note: val('dcNote') }); closeForm();
+      if (r.temp) showTemp(r.empId, r.temp); else toast(chk ? 'ตรวจแล้ว ส่งต่อให้ผู้อนุมัติ' : ok ? 'อนุมัติแล้ว' : 'บันทึกการไม่อนุมัติแล้ว', chk || ok ? 'success' : 'info'); loadRequests(); refreshReqBadge();
+    } }]);
+}
+let forceChange = false;
+// หน้าต่างแสดงรหัสผ่านชั่วคราว (แสดงครั้งเดียว)
+function showTemp(empId, temp) {
+  openForm('รหัสผ่านชั่วคราวสำหรับ ' + empId,
+    `<p>แจ้งรหัสนี้ให้พนักงานโดยตรง (เช่น บอกด้วยตัวเองหรือโทร) อย่าส่งในที่สาธารณะ</p>
+     <div style="font-size:34px;font-weight:700;letter-spacing:4px;text-align:center;background:var(--brand-soft);border-radius:12px;padding:18px;user-select:all;font-family:monospace">${esc(temp)}</div>
+     <p class="fm-note" style="text-align:center">รหัสนี้แสดงครั้งเดียว ปิดหน้าต่างแล้วดูอีกไม่ได้ ถ้าลืมให้รีเซ็ตใหม่<br>พนักงานต้องตั้งรหัสผ่านใหม่ตอนเข้าสู่ระบบครั้งแรก</p>`,
+    [{ label: '📋 คัดลอก', fn: async () => { try { await navigator.clipboard.writeText(temp); toast('คัดลอกแล้ว', 'success'); } catch { toast('คัดลอกไม่ได้ ให้ลากคลุมรหัสแล้วกด Ctrl+C', 'info'); } } },
+     { label: 'ปิด', cls: 'primary', fn: closeForm }]);
+}
+function resetPw(id) {
+  if (!requireAdmin() || !confirm(`ออกรหัสผ่านชั่วคราวให้พนักงานรหัส ${id}? รหัสเดิมจะใช้ไม่ได้ทันที`)) return;
+  run(async () => { const r = await api('resetPassword', { id }); showTemp(r.empId, r.temp); });
+}
+// หน้าลืมรหัสผ่าน (ยังไม่ได้ล็อกอิน)
+function forgotForm() {
+  openForm('ลืมรหัสผ่าน',
+    `<p style="margin-top:0">กรอกรหัสพนักงานเพื่อแจ้งผู้ดูแลระบบ ผู้ดูแลจะออก<b>รหัสผ่านชั่วคราว</b>ให้ แล้วแจ้งคุณโดยตรง</p>
+     ${fld('fgId', 'รหัสพนักงาน', '', 'autocomplete="username"')}<label>ข้อความถึงผู้ดูแล (ไม่บังคับ เช่น เบอร์ติดต่อกลับ)</label><textarea id="fgNote" maxlength="200"></textarea>
+     <p class="fm-note">ผู้ดูแลระบบ (admin) ลืมรหัสผ่าน: ดูวิธีกู้คืนในไฟล์ README.txt ต้องเข้าถึงเครื่องเซิร์ฟเวอร์ (phpMyAdmin)</p>`,
+    [cancelBtn, { label: 'ส่งคำขอ', cls: 'primary', fn: async () => {
+      if (!val('fgId')) return toast('กรอกรหัสพนักงาน', 'error');
+      await api('forgotRequest', { id: val('fgId'), note: val('fgNote') }); closeForm();
+      toast('ส่งคำขอแล้ว (ถ้ารหัสพนักงานถูกต้อง) กรุณาติดต่อผู้ดูแลระบบเพื่อรับรหัสผ่านชั่วคราว', 'success');
+    } }]);
+}
+// เปลี่ยนรหัสผ่านของตัวเอง (สมัครใจ หรือบังคับหลังได้รับรหัสชั่วคราว)
+function passwordForm(forced) {
+  forceChange = !!forced;
+  openForm(forced ? 'ตั้งรหัสผ่านใหม่' : 'เปลี่ยนรหัสผ่าน',
+    `${forced ? '<p style="margin-top:0">คุณเข้าสู่ระบบด้วยรหัสผ่านชั่วคราว กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน</p>' : ''}
+     <label>${forced ? 'รหัสผ่านชั่วคราวที่ได้รับ' : 'รหัสผ่านเดิม'}</label><input id="pwOld" type="password" autocomplete="current-password">
+     <label>รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)</label><input id="pwNew" type="password" autocomplete="new-password">
+     <label>ยืนยันรหัสผ่านใหม่</label><input id="pwNew2" type="password" autocomplete="new-password">`,
+    [...(forced ? [{ label: 'ออกจากระบบ', fn: async () => { forceChange = false; closeForm(); logout(); } }] : [cancelBtn]),
+     { label: 'บันทึกรหัสผ่านใหม่', cls: 'primary', fn: async () => {
+       if ($('#pwNew').value !== $('#pwNew2').value) return toast('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน', 'error');
+       const r = await api('changeMyPassword', { old: $('#pwOld').value, new: $('#pwNew').value });
+       forceChange = false; closeForm(); session = r.user; toast('เปลี่ยนรหัสผ่านเรียบร้อย', 'success'); if (forced) enterApp();
+     } }]);
+}
+const forcePassword = () => passwordForm(true);
+function cancelReq(id) {
+  if (!confirm('ยืนยันการยกเลิกคำขอนี้?')) return;
+  run(async () => { await api('requestCancel', { id }); toast('ยกเลิกคำขอแล้ว', 'info'); loadRequests(); });
+}
+function reqForm(type) {
+  const why = '<label>เหตุผล</label><textarea id="rqWhy"></textarea>', today = ymd(), min = ymd(new Date(Date.now() - 60 * 864e5));
+  const send = (label, data) => ({ label, cls: 'primary', fn: async () => {
+    await api('requestCreate', { type, reason: val('rqWhy'), ...data() }); closeForm();
+    toast('ส่งคำขอแล้ว รอผู้ตรวจ/ผู้อนุมัติดำเนินการ', 'success'); reqTab = 'mine'; initRequests();
+  } });
+  if (type === 'time') openForm('ขอแก้ไขเวลา / ลืมลงเวลา',
+    `<label>วันที่</label><input type="date" id="rqDate" value="${today}" min="${min}" max="${today}">
+     <label>กรณี</label><select id="rqKind" onchange="$('#rqInW').classList.toggle('hidden',this.value==='out');$('#rqOutW').classList.toggle('hidden',this.value==='in')">
+       <option value="in">ลืมลงเวลาเข้างาน</option><option value="out">ลืมลงเวลาออกงาน</option><option value="both">ลืมทั้งเข้าและออก</option></select>
+     <div id="rqInW"><label>เวลาเข้างานที่ถูกต้อง</label><input type="time" id="rqIn"></div>
+     <div id="rqOutW" class="hidden"><label>เวลาออกงานที่ถูกต้อง</label><input type="time" id="rqOut"></div>${why}
+     <div class="fm-note">ย้อนหลังได้ไม่เกิน 60 วัน เมื่ออนุมัติ ระบบจะแก้เวลาในประวัติให้และใส่เครื่องหมาย 📝</div>`,
+    [cancelBtn, send('ส่งคำขอ', () => ({ date: val('rqDate'), kind: val('rqKind'), in: val('rqIn'), out: val('rqOut') }))]);
+  else if (type === 'leave') openForm('ขอลางาน',
+    `<label>ประเภทการลา</label><select id="rqKind"><option>ลาป่วย</option><option>ลากิจ</option><option>ลาพักร้อน</option><option>อื่น ๆ</option></select>
+     <label>ตั้งแต่วันที่</label><input type="date" id="rqFrom" value="${today}"><label>ถึงวันที่</label><input type="date" id="rqTo" value="${today}">${why}`,
+    [cancelBtn, send('ส่งคำขอ', () => ({ kind: val('rqKind'), from: val('rqFrom'), to: val('rqTo') }))]);
+  else openForm('ส่งสรุปเวลาทำงานรายเดือน',
+    `<label>เดือน</label><input type="month" id="rqMonth" value="${today.slice(0, 7)}" max="${today.slice(0, 7)}">
+     <div class="fm-note">ระบบจะคำนวณวันทำงาน จำนวนรอบ และชั่วโมงรวมจากประวัติลงเวลาของคุณให้เอง แล้วส่งให้ผู้จัดการตรวจ</div>${why}`,
+    [cancelBtn, send('ส่งสรุป', () => ({ month: val('rqMonth') }))]);
+}
+
+/* ================= PWA (ติดตั้งเป็นแอป) ================= */
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function showInstall() { $('#btnInstall').classList.toggle('hidden', isStandalone() || !(installEvt || isIOS)); }
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(); });
+window.addEventListener('appinstalled', () => { installEvt = null; showInstall(); toast('ติดตั้งแอปเรียบร้อย', 'success'); });
+async function installApp() {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; return showInstall(); }
+  toast('iPhone/iPad: เปิดใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) แล้วเลือก "เพิ่มลงหน้าจอโฮม"', 'info');
+}
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+showInstall();
+
+/* ================= START ================= */
+loadBrand();
+run(async () => { session = (await api('me')).user; session ? enterApp() : enterKiosk(); });
+</script>
+</body>
+</html>

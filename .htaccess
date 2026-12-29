@@ -1,0 +1,9 @@
+<FilesMatch "\.(key|sql|txt)$">
+  Require all denied
+</FilesMatch>
+<Files "lib_hr.php">
+  Require all denied
+</Files>
+<Files "config.php">
+  Require all denied
+</Files>
